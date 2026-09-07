@@ -142,12 +142,12 @@ def seed_tickets_from_json():
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 tid,
-                "Support Client",
-                "client@supportpilot.ai",
+                t.get("employee_name") or "Yashwanth (Staff)",
+                t.get("email") or "yashwanth.support@supportpilot.ai",
                 title,
                 msg,
-                t.get("category", "General"),
-                t.get("category", "General"),
+                t.get("category", "IT Support"),
+                t.get("category", "IT Support"),
                 t.get("subcategory", "general_inquiry"),
                 t.get("intent", "general_inquiry"),
                 pri,
@@ -330,8 +330,8 @@ def save_ticket(ticket_data):
     return ticket_id
 
 
-def get_all_tickets(limit=100):
-    """Retrieve all tickets, most recent first."""
+def get_all_tickets(limit=100, current_user_name=None, current_dept=None):
+    """Retrieve all tickets, most recent first, attributing operator context if provided."""
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
@@ -339,6 +339,13 @@ def get_all_tickets(limit=100):
     )
     tickets = [dict(row) for row in cursor.fetchall()]
     conn.close()
+
+    if current_user_name:
+        for t in tickets:
+            if not t.get("employee_name") or t.get("employee_name") in ("Employee", "Support Client"):
+                t["employee_name"] = current_user_name
+            if not t.get("department") or t.get("department") in ("General", "General IT"):
+                t["department"] = current_dept or "IT Support"
     return tickets
 
 

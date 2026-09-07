@@ -161,15 +161,15 @@ def logout():
 @login_required
 def index():
     """SupportPilot Unified Portal: Milestone 1 Intake + Milestone 2 RAG."""
-    tickets = get_all_tickets(limit=50)
-    stats = get_ticket_stats()
-    model_info = classifier.get_model_info()
-    rag_metrics = rag_pipeline.get_metrics()
-    
     # Logged-in user information to prefill intake form & profile
     user_name = session.get("user_name", "Admin User")
     user_email = session.get("user_email", "admin@supportpilot.ai")
     user_department = session.get("user_department", "IT Support")
+
+    tickets = get_all_tickets(limit=50, current_user_name=user_name, current_dept=user_department)
+    stats = get_ticket_stats()
+    model_info = classifier.get_model_info()
+    rag_metrics = rag_pipeline.get_metrics()
 
     return render_template(
         "index.html",
@@ -333,7 +333,9 @@ def ticket_endpoint():
 @app.route("/api/tickets")
 def api_tickets():
     """Return all tickets as JSON."""
-    tickets = get_all_tickets(limit=100)
+    user_name = session.get("user_name")
+    user_dept = session.get("user_department")
+    tickets = get_all_tickets(limit=100, current_user_name=user_name, current_dept=user_dept)
     return jsonify(tickets)
 
 
