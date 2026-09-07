@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SupportPilot — AI Ticket Resolution & Knowledge Retrieval</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --sidebar-width: 260px;
+            --primary: #4f46e5;
+            --primary-dark: #3730a3;
+            --primary-light: #6366f1;
+            --primary-soft: #eef2ff;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-canvas: #f8fafc;
+            --card-bg: #ffffff;
+            --card-border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+        }
+        body {
+            background-color: var(--bg-canvas);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        /* Fixed Sidebar Navigation */
+        .sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: #ffffff;
+            border-right: 1px solid var(--card-border);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 1.5rem 1.15rem;
+            z-index: 1000;
+        }
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--primary);
+            text-decoration: none;
+            padding: 0 0.5rem 1.25rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .sidebar-brand .sp-icon {
+            background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+            color: white;
+            font-size: 0.9rem;
+            font-weight: 700;
+            padding: 0.4rem 0.65rem;
+            border-radius: 9px;
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+        }
+        .nav-link-custom {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.72rem 1rem;
+            color: var(--text-muted);
+            font-size: 0.92rem;
+            font-weight: 600;
+            border-radius: 10px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            margin-bottom: 0.35rem;
+        }
+        .nav-link-custom:hover {
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+        .nav-link-custom.active {
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+        .nav-link-custom i {
+            font-size: 1.15rem;
+        }
+
+        /* User Profile in Sidebar */
+        .user-profile-card {
+            background: #f8fafc;
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 0.85rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .user-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        /* Main Workspace Container */
+        .main-wrapper {
+            margin-left: var(--sidebar-width);
+            padding: 2rem 2.75rem;
+            min-height: 100vh;
+        }
+
+        /* Header Bar */
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.75rem;
+        }
+        .header-title {
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+            letter-spacing: -0.5px;
+        }
+        .header-subtitle {
+            color: var(--text-muted);
+            font-size: 0.92rem;
+        }
+
+        /* Content Cards */
+        .content-card {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.6rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+            margin-bottom: 1.5rem;
+        }
+        .card-header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+        }
+        .card-title-custom {
+            font-size: 1.05rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0;
+            color: var(--text-main);
+        }
+
+        /* Ticket Details Elements */
+        .ticket-id-tag {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #475569;
+        }
+        .ticket-status-pill {
+            background: #fef3c7;
+            color: #b45309;
+            font-weight: 700;
+            font-size: 0.75rem;
+            padding: 0.25rem 0.65rem;
+            border-radius: 12px;
+        }
+        .ticket-title-display {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+        }
+        .ticket-desc-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 0.9rem 1.1rem;
+            font-size: 0.88rem;
+            color: #334155;
+            line-height: 1.5;
+            margin-bottom: 1rem;
+        }
+        .meta-tag {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin-right: 1.25rem;
+            font-weight: 600;
+        }
+
+        /* Search Query Bar */
+        .query-bar {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            margin: 1.25rem 0;
+            transition: all 0.2s;
+        }
+        .query-bar:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+        .query-input {
+            border: none;
+            outline: none;
+            width: 100%;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        /* Retrieved KB Card */
+        .kb-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 0.85rem;
+            transition: all 0.2s ease;
+            background: #ffffff;
+        }
+        .kb-card:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.08);
+        }
+        .kb-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+        }
+        .kb-category-badge {
+            background: #eef2ff;
+            color: var(--primary);
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+            margin-left: 0.5rem;
+        }
+        .kb-relevance {
+            color: #10b981;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+        .kb-snippet {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin: 0.4rem 0;
+            line-height: 1.45;
+        }
+
+        /* RAG Workflow Status */
+        .workflow-step {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.65rem 0.85rem;
+            margin-bottom: 0.45rem;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #334155;
+            background: #f8fafc;
+            transition: all 0.2s;
+        }
+        .workflow-step.completed {
+            background: #f0fdf4;
+            color: #166534;
+        }
+        .step-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: #0284c7;
+            color: white;
+        }
+        .workflow-step.completed .step-num {
+            background: #10b981;
+        }
+        .workflow-step.active {
+            background: #eef2ff;
+            color: #4338ca;
+            border: 1px solid #c7d2fe;
+            animation: pulseActive 1.4s infinite;
+        }
+        .workflow-step.active .step-num {
+            background: #6366f1;
+        }
+        @keyframes pulseActive {
+            0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
+            70% { box-shadow: 0 0 0 6px rgba(99, 102, 241, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+
+        /* KPI Dashboard Cards */
+        .kpi-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 1.25rem 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+        }
+        .kpi-val {
+            font-size: 1.85rem;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-bottom: 0.25rem;
+        }
+        .kpi-title {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        /* Generated Resolution Box */
+        .resolution-box {
+            background: #faf5ff;
+            border: 1.5px solid #e9d5ff;
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-top: 1.25rem;
+        }
+        .resolution-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #6b21a8;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .resolution-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            font-size: 0.86rem;
+            color: #3b0764;
+            margin-bottom: 0.65rem;
+            line-height: 1.45;
+        }
+        .resolution-arrow {
+            color: var(--primary);
+            font-weight: 800;
+        }
+        .citation-tag {
+            background: #ffffff;
+            border: 1px solid #d8b4fe;
+            color: #7e22ce;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            display: inline-block;
+            margin-top: 0.25rem;
+        }
+
+        /* System Metrics Bar */
+        .metrics-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 1rem 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .metric-item {
+            text-align: center;
+        }
+        .metric-label {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-bottom: 0.2rem;
+        }
+        .metric-val {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #1e293b;
+        }
+
+        /* Preset Pills */
+        .preset-pill {
+            font-size: 0.78rem;
+            padding: 0.25rem 0.7rem;
+            border-radius: 20px;
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-right: 0.35rem;
+            margin-bottom: 0.35rem;
+            display: inline-block;
+            font-weight: 600;
+        }
+        .preset-pill:hover, .preset-pill.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Form Inputs & Badges */
+        .form-label-custom {
+            font-size: 0.83rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 0.35rem;
+        }
+        .form-control-custom, .form-select-custom {
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 0.7rem 0.95rem;
+            font-size: 0.92rem;
+            transition: all 0.2s;
+        }
+        .form-control-custom:focus, .form-select-custom:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+        }
+        .badge-priority-Low, .badge-priority-P4 { background: #dbeafe; color: #1e40af; }
+        .badge-priority-Medium, .badge-priority-P3 { background: #fef3c7; color: #92400e; }
+        .badge-priority-High, .badge-priority-P2 { background: #fed7aa; color: #c2410c; }
+        .badge-priority-Critical, .badge-priority-P1 { background: #fecaca; color: #991b1b; }
+        .badge-sentiment-Positive { background: #d1fae5; color: #065f46; }
+        .badge-sentiment-Neutral { background: #e0e7ff; color: #3730a3; }
+        .badge-sentiment-Negative { background: #fee2e2; color: #991b1b; }
+        .badge-sentiment-Frustrated { background: #fef3c7; color: #92400e; }
+        .badge-status-AI-Resolved, .badge-status-Resolved { background: #d1fae5; color: #065f46; }
+        .badge-status-Escalated { background: #fecaca; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<!-- Left Fixed Sidebar -->
+<aside class="sidebar">
+    <div>
+        <a href="/" class="sidebar-brand">
+            <span class="sp-icon">SP</span>
+            <span>SupportPilot</span>
+        </a>
+
+        <div class="mt-4">
+            <a href="#" class="nav-link-custom active" id="sideNavDashboard" onclick="switchView('dashboard')">
+                <i class="bi bi-grid-1x2-fill text-primary"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="#" class="nav-link-custom" id="sideNavIntake" onclick="switchView('intake')">
+                <i class="bi bi-pencil-square text-success"></i>
+                <span>Ticket Intake Form</span>
+            </a>
+            <a href="#" class="nav-link-custom" id="sideNavKB" onclick="switchView('kb')">
+                <i class="bi bi-book-half text-info"></i>
+                <span>Knowledge Base</span>
+            </a>
+            <a href="#" class="nav-link-custom" id="sideNavRAG" onclick="switchView('rag')">
+                <i class="bi bi-cpu-fill text-warning"></i>
+                <span>AI Resolution (RAG)</span>
+            </a>
+            <a href="#" class="nav-link-custom" id="sideNavHistory" onclick="switchView('history')">
+                <i class="bi bi-clock-history text-secondary"></i>
+                <span>Ticket History</span>
+            </a>
+            <a href="#" class="nav-link-custom" id="sideNavAnalytics" onclick="switchView('analytics')">
+                <i class="bi bi-bar-chart-line-fill text-danger"></i>
+                <span>System Analytics</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Logged-in User Profile Information (reflected from Login/Register) -->
+    <div class="pt-3 border-top">
+        <div class="user-profile-card">
+            <div class="d-flex align-items-center gap-2 overflow-hidden">
+                <div class="user-avatar flex-shrink-0">
+                    {{ user_name[:2].upper() }}
+                </div>
+                <div class="overflow-hidden">
+                    <div class="text-truncate fw-bold" style="font-size: 0.85rem;" title="{{ user_name }}">{{ user_name }}</div>
+                    <div class="text-truncate text-muted" style="font-size: 0.72rem;" title="{{ user_email }}">{{ user_email }}</div>
+                    <span class="badge bg-primary bg-opacity-10 text-primary py-0 px-1" style="font-size: 0.68rem;">{{ user_department }}</span>
+                </div>
+            </div>
+            <a href="/logout" class="btn btn-sm text-danger p-1 flex-shrink-0" title="Sign Out">
+                <i class="bi bi-box-arrow-right fs-5"></i>
+            </a>
+        </div>
+    </div>
+</aside>
+
+<!-- Main Workspace Content -->
+<main class="main-wrapper">
+    <!-- Top Header Bar -->
+    <header class="header-section">
+        <div>
+            <h1 class="header-title" id="pageMainTitle">Support Operations Dashboard</h1>
+            <div class="header-subtitle" id="pageMainSubtitle">Unified operations cockpit for ticket classification, semantic retrieval, and RAG resolutions</div>
+        </div>
+    </header>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- VIEW 0: EXECUTIVE DASHBOARD (RESULTS OF ALL)          -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <div id="view-dashboard">
+        <!-- Welcome & System Health Banner -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 p-4 mb-4 rounded-4 shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="badge" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.75rem; font-weight: 600;">
+                        <i class="bi bi-circle-fill text-success me-1" style="font-size: 0.45rem;"></i> System Live &amp; Operational
+                    </span>
+                    <span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; font-size: 0.75rem; font-weight: 600;">
+                        <i class="bi bi-shield-check text-primary me-1"></i> Multi-Target Classifier &amp; Hybrid RAG
+                    </span>
+                </div>
+                <h3 class="fw-bold mb-1" style="color: #0f172a; letter-spacing: -0.4px;">Executive Support Operations Dashboard</h3>
+                <p class="mb-0 text-muted small">Unified operations cockpit displaying real-time ticket triage, semantic knowledge retrieval, and automated resolution performance.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                <a href="/loading" class="btn btn-sm fw-semibold px-3 py-2 rounded-3" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #334155;" title="Review System Initialization &amp; Milestone Verification">
+                    <i class="bi bi-shield-check text-success me-1"></i> System Status
+                </a>
+                <button class="btn btn-sm fw-semibold px-3 py-2 shadow-sm rounded-3 text-white" style="background: #4f46e5; border: none;" onclick="switchView('intake')">
+                    <i class="bi bi-plus-circle-fill me-1"></i> New Ticket
+                </button>
+                <button class="btn btn-sm fw-semibold px-3 py-2 rounded-3" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #4f46e5;" onclick="switchView('rag')">
+                    <i class="bi bi-stars me-1"></i> AI Resolution (RAG)
+                </button>
+            </div>
+        </div>
+
+        <!-- 4 Primary KPI Summary Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-title">Total Ingested Tickets</div>
+                            <div class="kpi-val" style="color: #0f172a;" id="dashTotalTickets">{{ stats.total_tickets if stats else 250 }}</div>
+                        </div>
+                        <span class="p-2 rounded-3" style="background: #f1f5f9; color: #4f46e5;"><i class="bi bi-ticket-perforated-fill fs-5"></i></span>
+                    </div>
+                    <div class="small text-muted mt-2 d-flex align-items-center gap-1">
+                        <span class="badge" style="background: #ecfdf5; color: #047857; font-weight: 600;">100% Stored</span>
+                        <span>SQLite database persistence</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-title">Auto-Resolution Rate</div>
+                            <div class="kpi-val" style="color: #0f172a;" id="dashResolutionRate">78.4%</div>
+                        </div>
+                        <span class="p-2 rounded-3" style="background: #ecfdf5; color: #059669;"><i class="bi bi-magic fs-5"></i></span>
+                    </div>
+                    <div class="small text-muted mt-2 d-flex align-items-center gap-1">
+                        <span class="badge" style="background: #ecfdf5; color: #047857; font-weight: 600;">+4.2%</span>
+                        <span>Unassisted RAG resolution</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-title">AI Classification Precision</div>
+                            <div class="kpi-val" style="color: #0f172a;" id="dashConfidence">94.2%</div>
+                        </div>
+                        <span class="p-2 rounded-3" style="background: #eef2ff; color: #6366f1;"><i class="bi bi-cpu-fill fs-5"></i></span>
+                    </div>
+                    <div class="small text-muted mt-2 d-flex align-items-center gap-1">
+                        <span class="badge" style="background: #eef2ff; color: #4338ca; font-weight: 600;">5 Targets</span>
+                        <span>Category, Subcat, Severity, Priority, Sentiment</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="kpi-card shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-title">Knowledge Base Articles</div>
+                            <div class="kpi-val" style="color: #0f172a;" id="dashKBCoverage">10</div>
+                        </div>
+                        <span class="p-2 rounded-3" style="background: #fefce8; color: #ca8a04;"><i class="bi bi-book-half fs-5"></i></span>
+                    </div>
+                    <div class="small text-muted mt-2 d-flex align-items-center gap-1">
+                        <span class="badge" style="background: #f1f5f9; color: #475569; font-weight: 600;">Hybrid Search</span>
+                        <span>Dense MiniLM + Sparse TF-IDF</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cross-Platform Results of All: Left Classifier Results vs Right RAG Results -->
+        <div class="row g-4 mb-4">
+            <!-- Left Card: AI Classification & Intake Results -->
+            <div class="col-lg-6">
+                <div class="content-card h-100 shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+                    <div class="card-header-flex">
+                        <div class="card-title-custom" style="color: #0f172a;">
+                            <i class="bi bi-tags-fill text-muted"></i>
+                            <span>AI Classification Results Breakdown</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-pill" onclick="switchView('intake')">
+                            Submit Ticket &rarr;
+                        </button>
+                    </div>
+
+                    <p class="small text-muted mb-3">Live distribution across classified tickets processed by the multi-target inference engine:</p>
+
+                    <!-- Category Breakdown Meters (Light Soft Tints) -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-secondary">Technical &amp; Infrastructure</span>
+                            <span class="fw-bold text-dark">32%</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 6px; background: #f1f5f9;">
+                            <div class="progress-bar" style="width: 32%; background: #6366f1;"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-secondary">Payment &amp; Billing Inquiries</span>
+                            <span class="fw-bold text-dark">24%</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 6px; background: #f1f5f9;">
+                            <div class="progress-bar" style="width: 24%; background: #0d9488;"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-secondary">Account Security &amp; Access</span>
+                            <span class="fw-bold text-dark">18%</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 6px; background: #f1f5f9;">
+                            <div class="progress-bar" style="width: 18%; background: #0284c7;"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-secondary">Hardware &amp; Peripherals</span>
+                            <span class="fw-bold text-dark">14%</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 6px; background: #f1f5f9;">
+                            <div class="progress-bar" style="width: 14%; background: #d97706;"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-secondary">Software &amp; Licensing</span>
+                            <span class="fw-bold text-dark">12%</span>
+                        </div>
+                        <div class="progress" style="height: 6px; background: #f1f5f9;">
+                            <div class="progress-bar" style="width: 12%; background: #64748b;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Priority & Sentiment Snapshot Badges (Light Soft Colors) -->
+                    <div class="p-3 rounded-3 border" style="background: #f8fafc; border-color: #e2e8f0;">
+                        <div class="row g-2 text-center">
+                            <div class="col-3 border-end">
+                                <div class="text-muted" style="font-size: 0.7rem; font-weight: 700;">P1 CRITICAL</div>
+                                <div class="fw-bold fs-6 mt-1" style="color: #b91c1c;">8%</div>
+                            </div>
+                            <div class="col-3 border-end">
+                                <div class="text-muted" style="font-size: 0.7rem; font-weight: 700;">P2 HIGH</div>
+                                <div class="fw-bold fs-6 mt-1" style="color: #b45309;">26%</div>
+                            </div>
+                            <div class="col-3 border-end">
+                                <div class="text-muted" style="font-size: 0.7rem; font-weight: 700;">P3 MEDIUM</div>
+                                <div class="fw-bold fs-6 mt-1" style="color: #334155;">46%</div>
+                            </div>
+                            <div class="col-3">
+                                <div class="text-muted" style="font-size: 0.7rem; font-weight: 700;">P4 LOW</div>
+                                <div class="fw-bold fs-6 mt-1" style="color: #64748b;">20%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Card: RAG Resolution Engine Results -->
+            <div class="col-lg-6">
+                <div class="content-card h-100 shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+                    <div class="card-header-flex">
+                        <div class="card-title-custom" style="color: #0f172a;">
+                            <i class="bi bi-cpu text-muted"></i>
+                            <span>Enterprise RAG Resolution Results</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-pill" onclick="switchView('rag')">
+                            Open RAG Engine &rarr;
+                        </button>
+                    </div>
+
+                    <p class="small text-muted mb-3">Live telemetry and precision benchmarks across the 4-stage retrieval-augmented resolution pipeline:</p>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 border text-center" style="background: #f8fafc; border-color: #e2e8f0;">
+                                <div class="text-muted small fw-semibold text-uppercase">Semantic Retrieval Precision</div>
+                                <div class="fs-4 fw-bold mt-1" style="color: #0f172a;">96.2%</div>
+                                <small class="text-muted" style="font-size: 0.72rem;">Dense + Sparse Hybrid Search</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 border text-center" style="background: #f8fafc; border-color: #e2e8f0;">
+                                <div class="text-muted small fw-semibold text-uppercase">Grounding / Hallucination</div>
+                                <div class="fs-4 fw-bold mt-1" style="color: #047857;">0.0%</div>
+                                <small class="text-muted" style="font-size: 0.72rem;">Strict KB context constraint</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 border text-center" style="background: #f8fafc; border-color: #e2e8f0;">
+                                <div class="text-muted small fw-semibold text-uppercase">Average Response Time</div>
+                                <div class="fs-4 fw-bold mt-1" style="color: #0f172a;">2.4s</div>
+                                <small class="text-muted" style="font-size: 0.72rem;">Sub-3s enterprise SLA</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 border text-center" style="background: #f8fafc; border-color: #e2e8f0;">
+                                <div class="text-muted small fw-semibold text-uppercase">Avg Citations Per Resolution</div>
+                                <div class="fs-4 fw-bold mt-1" style="color: #0f172a;">2.3 Sources</div>
+                                <small class="text-muted" style="font-size: 0.72rem;">Full article trace &amp; auditability</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Verified Domains -->
+                    <div>
+                        <small class="text-muted fw-bold d-block mb-2 text-uppercase" style="font-size: 0.72rem;">Active Knowledge Base Coverage (10 Articles):</small>
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;">Network (KB001, KB002)</span>
+                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;">Authentication (KB003, KB004)</span>
+                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;">Software (KB005)</span>
+                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;">Hardware (KB006)</span>
+                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;">Payment &amp; Billing (KB007, KB009)</span>
+                            <span class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0;">Fulfillment &amp; Crash (KB008, KB010)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Ingested Tickets Feed with 1-Click RAG Solve -->
+        <div class="content-card mb-0 shadow-sm" style="background: #ffffff; border: 1px solid #e2e8f0;">
+            <div class="card-header-flex">
+                <div class="card-title-custom" style="color: #0f172a;">
+                    <i class="bi bi-clock-history text-muted"></i>
+                    <span>Recent Ticket Ingestion Activity</span>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="switchView('history')">
+                    View Full Feed ({{ stats.total_tickets if stats else 250 }}) &rarr;
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                        <tr class="small text-muted text-uppercase">
+                            <th>Ticket ID</th>
+                            <th>Subject / Message</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Ingested By</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dashRecentTicketsTable">
+                        <!-- Populated by JavaScript loadDashboardData() -->
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">
+                                <span class="spinner-border spinner-border-sm me-1"></span> Loading recent activity...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- VIEW 1: AI RESOLUTION ENGINE & RAG WORKFLOW          -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <div id="view-rag" style="display: none;">
+        <!-- Preset Scenario Selector -->
+        <div class="mb-3 d-flex flex-wrap align-items-center">
+            <small class="text-muted fw-bold me-2"><i class="bi bi-play-circle-fill text-primary"></i> Test Ticket Scenarios:</small>
+            <span class="preset-pill active" onclick="loadTicketScenario('vpn')">📌 VPN Outage (#T-2023-4521)</span>
+            <span class="preset-pill" onclick="loadTicketScenario('password')">🔐 Password Lockout</span>
+            <span class="preset-pill" onclick="loadTicketScenario('payment')">💳 Double Charge Error</span>
+            <span class="preset-pill" onclick="loadTicketScenario('crash')">💻 App Crash on Launch</span>
+            <span class="preset-pill" onclick="loadTicketScenario('software')">📦 License Approval Request</span>
+        </div>
+
+        <div class="row g-4">
+            <!-- Left Column: Current Ticket & Retrieved Knowledge Base Articles -->
+            <div class="col-lg-6">
+                <div class="content-card h-100">
+                    <div class="card-header-flex">
+                        <div class="card-title-custom">
+                            <i class="bi bi-ticket-detailed-fill text-primary"></i>
+                            <span>Current Ticket</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="ticket-id-tag" id="ticketIdDisplay">#T-2023-4521</span>
+                            <span class="ticket-status-pill" id="ticketStatusPill">Processing</span>
+                        </div>
+                    </div>
+
+                    <div class="ticket-title-display" id="ticketTitleDisplay">
+                        VPN Connection Failing on Corporate Network
+                    </div>
+                    <div class="ticket-desc-box" id="ticketDescDisplay">
+                        Unable to connect to VPN since this morning. Error message: "Connection timed out. Please check your network settings and try again." Tried restarting the client but issue persists.
+                    </div>
+
+                    <div class="d-flex flex-wrap mb-3">
+                        <span class="meta-tag"><i class="bi bi-diagram-3-fill text-primary"></i> <span id="ticketCatDisplay">Network Connectivity</span></span>
+                        <span class="meta-tag"><i class="bi bi-exclamation-triangle-fill text-danger"></i> <span id="ticketPriDisplay">High Priority</span></span>
+                        <span class="meta-tag"><i class="bi bi-clock-history"></i> <span id="ticketTimeDisplay">15 min ago</span></span>
+                    </div>
+
+                    <!-- Search Query Bar -->
+                    <div class="query-bar">
+                        <i class="bi bi-search text-muted"></i>
+                        <input type="text" class="query-input" id="searchQueryInput"
+                               value="VPN connection timeout corporate network"
+                               placeholder="Search knowledge base...">
+                        <button class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold" onclick="triggerResolve()">
+                            RAG Search
+                        </button>
+                    </div>
+
+                    <!-- Retrieved Knowledge Base Section -->
+                    <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+                        <small class="fw-bold text-muted text-uppercase" style="letter-spacing: 0.4px;">Retrieved Knowledge Base</small>
+                        <small class="text-success fw-bold" id="retrievalCount">2 Articles Found</small>
+                    </div>
+
+                    <div id="retrievedArticlesContainer">
+                        <div class="kb-card">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="kb-title">VPN Troubleshooting Guide</span>
+                                    <span class="kb-category-badge">Knowledge Base</span>
+                                </div>
+                                <span class="kb-relevance">96% relevance</span>
+                            </div>
+                            <div class="kb-snippet">
+                                Step-by-step instructions for resolving VPN connection issues including timeout errors, credential validation, and server address checks...
+                            </div>
+                            <small class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-shield-check text-primary"></i> Source ID: KB001</small>
+                        </div>
+
+                        <div class="kb-card">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="kb-title">Network Firewall Configuration</span>
+                                    <span class="kb-category-badge" style="background: #fef3c7; color: #b45309;">IT Policies</span>
+                                </div>
+                                <span class="kb-relevance">66% relevance</span>
+                            </div>
+                            <div class="kb-snippet">
+                                Corporate firewalls must allow VPN traffic. Verify ports 500 and 4500 for IPsec connections and intermediate proxy settings...
+                            </div>
+                            <small class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-shield-check text-primary"></i> Source ID: KB002</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: AI Resolution Generator & RAG Workflow Status -->
+            <div class="col-lg-6">
+                <div class="content-card h-100">
+                    <div class="card-header-flex">
+                        <div class="card-title-custom">
+                            <i class="bi bi-stars text-warning"></i>
+                            <span>AI Resolution Generator</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary fw-semibold rounded-pill px-3" onclick="triggerResolve()" id="generateBtn">
+                            <i class="bi bi-arrow-repeat"></i> Re-Run RAG
+                        </button>
+                    </div>
+
+                    <!-- 4-Stage Workflow Progress -->
+                    <div class="mb-3">
+                        <div class="fw-bold small text-muted mb-2 text-uppercase" style="letter-spacing: 0.3px;">RAG Workflow Status</div>
+                        
+                        <div class="workflow-step completed" id="wfStep1">
+                            <span class="step-num"><i class="bi bi-check-lg"></i></span>
+                            <span>1 Ticket Analysis & Query Generation</span>
+                        </div>
+                        <div class="workflow-step completed" id="wfStep2">
+                            <span class="step-num"><i class="bi bi-check-lg"></i></span>
+                            <span>2 Knowledge Base Retrieval</span>
+                        </div>
+                        <div class="workflow-step completed" id="wfStep3">
+                            <span class="step-num"><i class="bi bi-check-lg"></i></span>
+                            <span>3 Context Augmentation</span>
+                        </div>
+                        <div class="workflow-step completed" id="wfStep4">
+                            <span class="step-num"><i class="bi bi-check-lg"></i></span>
+                            <span>4 Response Generation</span>
+                        </div>
+                    </div>
+
+                    <!-- Generated Resolution -->
+                    <div class="resolution-box" id="resolutionBox">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="resolution-title mb-0">
+                                <i class="bi bi-magic text-warning"></i> Grounded AI Resolution
+                            </div>
+                            <span class="badge bg-success bg-opacity-20 text-success fw-bold" id="groundingBadge">
+                                <i class="bi bi-shield-check me-1"></i> 100% Grounded
+                            </span>
+                        </div>
+
+                        <!-- Technical Diagnosis / Root Cause -->
+                        <div class="mb-3 p-3 rounded-3" id="diagnosisContainer" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
+                            <div class="d-flex align-items-center gap-1 mb-1">
+                                <i class="bi bi-lightbulb-fill text-success"></i>
+                                <span class="fw-bold text-success" style="font-size: 0.8rem;">DIAGNOSED TECHNICAL ROOT CAUSE:</span>
+                            </div>
+                            <div class="small text-dark" id="diagnosisText">VPN gateway handshake timeout, expired SSO credentials, or outbound UDP ports (500/4500/1194) restricted by local network.</div>
+                        </div>
+
+                        <div class="fw-bold text-dark small mb-2"><i class="bi bi-list-check text-primary me-1"></i> Recommended Troubleshooting Actions:</div>
+                        <div id="resolutionStepsContainer">
+                            <div class="resolution-item">
+                                <span class="resolution-arrow">&rarr;</span>
+                                <div>
+                                    <span>Verify corporate network firewall settings allow VPN traffic on ports 500 and 4500.</span>
+                                    <div><span class="citation-tag">Source: KB002 – Network Firewall Configuration</span></div>
+                                </div>
+                            </div>
+                            <div class="resolution-item">
+                                <span class="resolution-arrow">&rarr;</span>
+                                <div>
+                                    <span>Check VPN client configuration for correct server address and authentication method.</span>
+                                    <div><span class="citation-tag">Source: KB001 – VPN Troubleshooting Guide</span></div>
+                                </div>
+                            </div>
+                            <div class="resolution-item">
+                                <span class="resolution-arrow">&rarr;</span>
+                                <div>
+                                    <span>Restart the VPN service and clear any cached credentials.</span>
+                                    <div><span class="citation-tag">Source: KB001 – VPN Troubleshooting Guide</span></div>
+                                </div>
+                            </div>
+                            <div class="resolution-item">
+                                <span class="resolution-arrow">&rarr;</span>
+                                <div>
+                                    <span>If issue persists, try connecting from a different network location to isolate the problem.</span>
+                                    <div><span class="citation-tag">Source: KB001 – VPN Troubleshooting Guide</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ready-to-Send Customer Draft Response -->
+                        <div class="mt-3 p-3 rounded-3" id="customerDraftBox" style="background: #ffffff; border: 1.5px dashed #cbd5e1;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold text-dark small"><i class="bi bi-envelope-paper-heart-fill text-primary me-1"></i> Ready-to-Send Customer Response Draft</span>
+                                <button class="btn btn-xs btn-outline-primary py-0 px-2 rounded-2" onclick="copyCustomerDraft()" style="font-size: 0.75rem;" id="copyDraftBtn">
+                                    <i class="bi bi-clipboard me-1"></i> Copy Draft
+                                </button>
+                            </div>
+                            <div class="p-2 bg-light rounded-2 text-muted small" id="customerDraftText" style="white-space: pre-wrap; font-family: inherit; font-size: 0.8rem; line-height: 1.45;">Hi there,
+
+Thank you for contacting IT Support regarding 'VPN Connection Failing on Corporate Network'.
+
+Our automated diagnostic indicates the following likely cause:
+• VPN gateway handshake timeout, expired SSO credentials, or outbound UDP ports (500/4500/1194) restricted by local network.
+
+Please follow these recommended resolution steps:
+1. Verify that the user has an active internet connection.
+2. Check VPN client configuration and VPN server address.
+3. Verify authentication settings and ensure MFA tokens are in sync.
+4. Clear cached credentials if authentication fails.
+
+If you continue experiencing issues after completing these steps, simply reply to this message and we will escalate your ticket directly to a specialist.
+
+Best regards,
+SupportPilot AI Assistant & Enterprise IT Support</div>
+                        </div>
+                    </div>
+
+                    <!-- System Metrics Bar -->
+                    <div class="metrics-bar">
+                        <div class="metric-item">
+                            <div class="metric-label">Retrieval Accuracy</div>
+                            <div class="metric-val text-primary" id="metricRetrievalAcc">{{ rag_metrics.retrieval_accuracy }}%</div>
+                        </div>
+                        <div class="metric-item" style="border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; padding: 0 1.5rem;">
+                            <div class="metric-label">Resolution Rate</div>
+                            <div class="metric-val text-success" id="metricResolutionRate">{{ rag_metrics.resolution_rate }}%</div>
+                        </div>
+                        <div class="metric-item">
+                            <div class="metric-label">Avg. Response Time</div>
+                            <div class="metric-val text-warning" id="metricResponseTime">{{ rag_metrics.average_response_time }}s</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- VIEW 2: TICKET INTAKE FORM                            -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <div id="view-intake" style="display: none;">
+        <div class="row g-4">
+            <!-- Left Column: Form with Logged-in Credentials Reflected -->
+            <div class="col-lg-6">
+                <div class="content-card">
+                    <div class="card-header-flex">
+                        <div class="card-title-custom">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                            <span>Submit Support Ticket</span>
+                        </div>
+                        <span class="badge bg-success bg-opacity-10 text-success fw-bold">
+                            <i class="bi bi-person-check-fill me-1"></i> Logged in as: {{ user_name }}
+                        </span>
+                    </div>
+
+                    <p class="text-muted small mb-3">
+                        Your registered credentials are automatically reflected below. Fill in the ticket details to classify and troubleshoot.
+                    </p>
+
+                    <form id="ticketIntakeForm" onsubmit="submitIntakeTicket(event)">
+                        <!-- Reflected Credentials from Session -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label-custom">Employee Name</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-person"></i></span>
+                                    <input type="text" class="form-control form-control-custom border-start-0" id="intakeEmpName"
+                                           value="{{ user_name }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label-custom">Corporate Email Address</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" class="form-control form-control-custom border-start-0" id="intakeEmail"
+                                           value="{{ user_email }}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-7">
+                                <label class="form-label-custom">Ticket Title / Subject *</label>
+                                <input type="text" class="form-control form-control-custom" id="intakeTitle"
+                                       placeholder="e.g. VPN client connection timed out on office WiFi" required>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label-custom">Department</label>
+                                <select class="form-select form-select-custom" id="intakeDepartment">
+                                    <option value="IT Support" {% if user_department == 'IT Support' %}selected{% endif %}>IT Support</option>
+                                    <option value="Engineering" {% if user_department == 'Engineering' %}selected{% endif %}>Engineering</option>
+                                    <option value="Sales & Operations" {% if user_department == 'Sales & Operations' %}selected{% endif %}>Sales & Operations</option>
+                                    <option value="Finance & Billing" {% if user_department == 'Finance & Billing' %}selected{% endif %}>Finance & Billing</option>
+                                    <option value="Customer Success" {% if user_department == 'Customer Success' %}selected{% endif %}>Customer Success</option>
+                                    <option value="Human Resources" {% if user_department == 'Human Resources' %}selected{% endif %}>Human Resources</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label-custom mb-0">Detailed Issue Description *</label>
+                                <small class="text-muted"><span id="intakeCharCount">0</span>/2000 chars</small>
+                            </div>
+                            <textarea class="form-control form-control-custom" id="intakeMessage" rows="4"
+                                      placeholder="Describe the issue symptoms, error messages, and what steps you have already tried..."
+                                      maxlength="2000" required></textarea>
+                            <div id="livePriorityHint" class="mt-2 p-2 rounded-2 border small" style="background: #f8fafc; display: flex; align-items: center; justify-content: space-between;">
+                                <span><i class="bi bi-shield-check text-primary me-1"></i> <span id="livePriorityText">Priority will be detected automatically from text keywords or ML model.</span></span>
+                                <span id="livePriorityBadge" class="badge bg-secondary">Awaiting Input</span>
+                            </div>
+                        </div>
+
+                        <!-- Quick Scenario Buttons -->
+                        <div class="mb-4">
+                            <small class="text-muted fw-bold d-block mb-1">⚡ Quick Incident &amp; Request Presets:</small>
+                            <span class="preset-pill" onclick="fillIntakePreset('p1_outage')">🔴 System / Network Outage</span>
+                            <span class="preset-pill" onclick="fillIntakePreset('p1_security')">🔴 Security Breach / Cyberattack</span>
+                            <span class="preset-pill" onclick="fillIntakePreset('p2_vpn')">🟠 VPN Issues (Multiple Users)</span>
+                            <span class="preset-pill" onclick="fillIntakePreset('p2_hardware')">🟠 Hardware Failure</span>
+                            <span class="preset-pill" onclick="fillIntakePreset('p3_password')">🟢 Password Reset</span>
+                            <span class="preset-pill" onclick="fillIntakePreset('p3_software')">🟢 Software Installation &amp; Printer</span>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-bold rounded-3" id="intakeSubmitBtn">
+                            <i class="bi bi-lightning-charge-fill me-1"></i> Ingest & Classify Ticket
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Intake Classification Results & Direct RAG Link -->
+            <div class="col-lg-6">
+                <div class="content-card h-100">
+                    <div class="card-header-flex">
+                        <div class="card-title-custom" style="font-size: 0.96rem;">
+                            <i class="bi bi-cpu-fill text-primary"></i>
+                            <span class="text-nowrap">AI Classification &amp; Triage Results</span>
+                        </div>
+                        <span class="badge bg-primary px-3 py-1 text-nowrap" id="intakeResultTicketId">Awaiting Submission</span>
+                    </div>
+
+                    <div id="intakeResultPlaceholder" class="text-center py-5 text-muted">
+                        <i class="bi bi-ticket-detailed fs-1 text-muted opacity-50 mb-3 d-block"></i>
+                        <h5>No ticket submitted yet</h5>
+                        <p class="small">Fill the form on the left or select a preset example to classify the ticket.</p>
+                    </div>
+
+                    <div id="intakeResultBody" style="display: none;">
+                        <div class="list-group list-group-flush mb-3">
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">Assigned Category</span>
+                                <span class="badge bg-primary" id="resIntakeCategory">Payment</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">Subcategory / Intent</span>
+                                <span class="fw-bold text-dark text-end" id="resIntakeSubcategory">charged_twice</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">Severity Level</span>
+                                <span id="resIntakeSeverity"></span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">Assigned Priority</span>
+                                <div class="d-flex align-items-center gap-1" id="resIntakePriorityWrap">
+                                    <span id="resIntakePriorityCode"></span>
+                                    <span id="resIntakePriority"></span>
+                                </div>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">Detected Sentiment</span>
+                                <span id="resIntakeSentiment"></span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">AI Confidence</span>
+                                <span class="fw-bold text-success" id="resIntakeConfidence">94%</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                                <span class="text-muted small fw-bold text-uppercase text-nowrap">Triage Status</span>
+                                <span id="resIntakeStatus"></span>
+                            </div>
+                        </div>
+
+                        <!-- Recommended ITIL Incident Activities (SOP Workflow) -->
+                        <div id="resIntakeActivitiesBox" class="p-3 mb-3 rounded-3 border" style="background: #f8fafc;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold small text-uppercase text-dark">
+                                    <i class="bi bi-diagram-3-fill text-primary me-1"></i> Recommended Incident Activities (SOP)
+                                </span>
+                                <span class="badge" id="resIntakeActivitiesBadge">Protocol</span>
+                            </div>
+                            <div id="resIntakePriorityDetail" class="mb-2" style="display: none;"></div>
+                            <div id="resIntakeActivitiesSteps" class="d-flex flex-wrap gap-1 align-items-center"></div>
+                        </div>
+
+                        <!-- Highlight: Direct Send to RAG Engine -->
+                        <div class="p-3 bg-light rounded-3 border">
+                            <h6 class="fw-bold text-dark mb-1"><i class="bi bi-stars text-warning me-1"></i> Ready for Resolution Generation</h6>
+                            <p class="small text-muted mb-3">Send this classified ticket directly to the RAG pipeline to retrieve knowledge articles and generate solution steps.</p>
+                            <button class="btn btn-success w-100 fw-bold py-2" onclick="sendIntakeToRAG()">
+                                🚀 Send to AI Resolution Engine (RAG) &rarr;
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ITIL Priority Matrix & Incident Workflow Reference Card -->
+        <div class="mt-4 content-card">
+            <div class="card-header-flex mb-3">
+                <div>
+                    <h6 class="fw-bold mb-1 text-dark"><i class="bi bi-shield-check text-primary me-2"></i>ITIL Priority Matrix &amp; Incident Workflow Reference</h6>
+                    <p class="small text-muted mb-0">Standard enterprise triage guidelines, symptom detection triggers, and mandatory SOP resolution activities.</p>
+                </div>
+                <span class="badge bg-light text-dark border px-3 py-1">Enterprise SOP Standards</span>
+            </div>
+            <div class="row g-3">
+                <!-- P1 Card -->
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 border-start border-4 border-danger h-100" style="background: #fef2f2;">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge badge-priority-P1 fw-bold">P1 Critical</span>
+                            <small class="text-danger fw-bold"><i class="bi bi-exclamation-octagon-fill me-1"></i>Service Down</small>
+                        </div>
+                        <h6 class="fw-bold text-danger mb-2">🔴 P1 – Critical / Service Down</h6>
+                        <ul class="small text-dark ps-3 mb-2" style="font-size: 0.82rem; line-height: 1.5;">
+                            <li>Complete system or network outage</li>
+                            <li>Multiple users unable to work</li>
+                            <li>Server/database unavailable</li>
+                            <li>Security breach or suspected cyberattack</li>
+                            <li>Critical business application down</li>
+                        </ul>
+                        <div class="p-2 bg-white rounded border small mt-auto">
+                            <strong class="d-block text-danger mb-1" style="font-size: 0.78rem;">Activities:</strong>
+                            <span class="text-muted small" style="font-size: 0.76rem;">Immediate investigation &bull; Incident escalation &bull; Root-cause analysis &bull; Emergency fix &bull; Service restoration &bull; Incident report</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- P2 Card -->
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 border-start border-4 border-warning h-100" style="background: #fffbeb;">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge badge-priority-P2 fw-bold">P2 High</span>
+                            <small class="text-warning-emphasis fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Degraded Service</small>
+                        </div>
+                        <h6 class="fw-bold text-warning-emphasis mb-2">🟠 P2 – High Impact / Degraded Service</h6>
+                        <ul class="small text-dark ps-3 mb-2" style="font-size: 0.82rem; line-height: 1.5;">
+                            <li>Major feature not working</li>
+                            <li>VPN issues affecting several users</li>
+                            <li>Slow application or network performance</li>
+                            <li>Email/service disruption for a department</li>
+                            <li>Hardware failure affecting business operations</li>
+                        </ul>
+                        <div class="p-2 bg-white rounded border small mt-auto">
+                            <strong class="d-block text-warning-emphasis mb-1" style="font-size: 0.78rem;">Activities:</strong>
+                            <span class="text-muted small" style="font-size: 0.76rem;">Troubleshooting &bull; Log analysis &bull; Workaround &bull; Technical escalation if required &bull; Fix &bull; User confirmation &bull; Ticket closure</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- P3 Card -->
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 border-start border-4 border-success h-100" style="background: #f0fdf4;">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge badge-priority-P3 fw-bold">P3 Normal</span>
+                            <small class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>Routine Request</small>
+                        </div>
+                        <h6 class="fw-bold text-success mb-2">🟢 P3 – Normal / Routine Request</h6>
+                        <ul class="small text-dark ps-3 mb-2" style="font-size: 0.82rem; line-height: 1.5;">
+                            <li>Password reset</li>
+                            <li>Software installation request</li>
+                            <li>Access/permission request</li>
+                            <li>Printer configuration</li>
+                            <li>New user setup &amp; General IT questions</li>
+                        </ul>
+                        <div class="p-2 bg-white rounded border small mt-auto">
+                            <strong class="d-block text-success mb-1" style="font-size: 0.78rem;">Activities:</strong>
+                            <span class="text-muted small" style="font-size: 0.76rem;">Verify request &bull; Process request &bull; Configure/provide service &bull; Inform user &bull; Update ticket &bull; Close ticket</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- VIEW 3: ENTERPRISE KNOWLEDGE BASE DIRECTORY           -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <div id="view-kb" style="display: none;">
+        <div class="content-card">
+            <div class="card-header-flex">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-book-half text-info me-2"></i>Enterprise Knowledge Base Articles</h5>
+                    <p class="text-muted small mb-0">10 verified IT troubleshooting articles used for RAG context augmentation.</p>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <input type="text" class="form-control form-control-sm" id="kbFilterInput"
+                           placeholder="Filter articles..." onkeyup="filterKBArticles()">
+                </div>
+            </div>
+
+            <div class="row g-3" id="kbArticlesGrid">
+                <!-- Loaded dynamically -->
+                <div class="text-center py-4"><span class="spinner-border text-primary"></span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- VIEW 4: TICKETS HISTORY FEED                          -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <div id="view-history" style="display: none;">
+        <div class="content-card p-0 overflow-hidden">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-ticket-perforated-fill text-primary me-2"></i>Ingested Support Tickets Feed</h5>
+                    <p class="text-muted small mb-0">All tickets logged in SQLite database with user attribution and status.</p>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="refreshTickets()">
+                    <i class="bi bi-arrow-clockwise"></i> Refresh Feed
+                </button>
+            </div>
+
+            <div class="table-responsive" style="max-height: 550px;">
+                <table class="table table-hover mb-0" id="ticketsTable">
+                    <thead style="background: #f8fafc; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.4px;">
+                        <tr>
+                            <th class="ps-4">Ticket ID</th>
+                            <th>Employee</th>
+                            <th>Department</th>
+                            <th>Subject / Message</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th class="text-end pe-4">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ticketsBody">
+                        {% if tickets %}
+                            {% for t in tickets %}
+                            <tr>
+                                <td class="ps-4"><code>{{ t.ticket_id }}</code></td>
+                                <td><small class="fw-bold">{{ t.employee_name or 'Employee' }}</small></td>
+                                <td><small class="text-muted">{{ t.department or 'General' }}</small></td>
+                                <td title="{{ t.customer_message }}">
+                                    {{ t.customer_message[:50] }}{% if t.customer_message|length > 50 %}...{% endif %}
+                                </td>
+                                <td><span class="badge bg-primary bg-opacity-10 text-primary">{{ t.category }}</span></td>
+                                <td><span class="badge badge-priority-{{ t.priority_code or 'P3' }}">{{ t.priority_code or 'P3' }}</span></td>
+                                <td><span class="badge bg-success bg-opacity-10 text-success">{{ t.ticket_status }}</span></td>
+                                <td class="text-end pe-4">
+                                    <button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.78rem;"
+                                            onclick="loadAndRunCustomTicket('{{ t.ticket_id }}', '{{ t.title }}', '{{ (t.customer_message or '').replace('\'', '\\\'') }}', '{{ t.category }}', '{{ t.priority }}')">
+                                        RAG Solve &rarr;
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center py-4 text-muted">No tickets stored yet.</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <!-- VIEW 5: SYSTEM ANALYTICS VIEW                         -->
+    <!-- ══════════════════════════════════════════════════════ -->
+    <div id="view-analytics" style="display: none;">
+        <div class="row g-4 mb-4">
+            <div class="col-md-3">
+                <div class="content-card text-center py-3">
+                    <div class="fs-1 fw-bold text-primary">{{ stats.total_tickets }}</div>
+                    <div class="small fw-bold text-muted text-uppercase">Total Ingested Tickets</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center py-3">
+                    <div class="fs-1 fw-bold text-success">{{ rag_metrics.retrieval_accuracy }}%</div>
+                    <div class="small fw-bold text-muted text-uppercase">Retrieval Accuracy (≥90%)</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center py-3">
+                    <div class="fs-1 fw-bold text-warning">{{ rag_metrics.resolution_rate }}%</div>
+                    <div class="small fw-bold text-muted text-uppercase">Resolution Rate (≥75%)</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center py-3">
+                    <div class="fs-1 fw-bold text-info">{{ stats.total_users }}</div>
+                    <div class="small fw-bold text-muted text-uppercase">Registered Users</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill text-primary me-2"></i>Tickets by Category</h6>
+                    {% for cat, cnt in stats.category_distribution.items() %}
+                    <div class="d-flex justify-content-between align-items-center mb-2 small">
+                        <span>{{ cat }}</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <div style="width: 100px; height: 6px; background: #e2e8f0; border-radius: 3px;">
+                                <div style="width: {{ (cnt / stats.total_tickets * 100)|round }}%; height: 100%; background: var(--primary); border-radius: 3px;"></div>
+                            </div>
+                            <span class="fw-bold">{{ cnt }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill text-warning me-2"></i>Priority Distribution</h6>
+                    {% for pri, cnt in stats.priority_distribution.items() %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge badge-priority-{{ pri }}">{{ pri }}</span>
+                        <span class="fw-bold">{{ cnt }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Module Navigation Switcher
+    function switchView(viewName) {
+        // Hide all views
+        document.getElementById('view-dashboard').style.display = 'none';
+        document.getElementById('view-rag').style.display = 'none';
+        document.getElementById('view-intake').style.display = 'none';
+        document.getElementById('view-kb').style.display = 'none';
+        document.getElementById('view-history').style.display = 'none';
+        document.getElementById('view-analytics').style.display = 'none';
+
+        // Deactivate all sidebar links
+        document.querySelectorAll('.nav-link-custom').forEach(el => el.classList.remove('active'));
+
+        if (viewName === 'dashboard') {
+            document.getElementById('view-dashboard').style.display = 'block';
+            document.getElementById('sideNavDashboard').classList.add('active');
+            document.getElementById('pageMainTitle').textContent = "Support Operations Dashboard";
+            document.getElementById('pageMainSubtitle').textContent = "Unified operations cockpit for ticket classification, semantic retrieval, and automated RAG resolution";
+            loadDashboardData();
+        } else if (viewName === 'intake') {
+            document.getElementById('view-intake').style.display = 'block';
+            document.getElementById('sideNavIntake').classList.add('active');
+            document.getElementById('pageMainTitle').textContent = "Ticket Intake & Classification";
+            document.getElementById('pageMainSubtitle').textContent = "Submit enterprise support tickets with auto-reflected user credentials";
+        } else if (viewName === 'kb') {
+            document.getElementById('view-kb').style.display = 'block';
+            document.getElementById('sideNavKB').classList.add('active');
+            document.getElementById('pageMainTitle').textContent = "Enterprise Knowledge Base";
+            document.getElementById('pageMainSubtitle').textContent = "Browse verified troubleshooting guides and corporate IT policies";
+            loadKBArticles();
+        } else if (viewName === 'rag') {
+            document.getElementById('view-rag').style.display = 'block';
+            document.getElementById('sideNavRAG').classList.add('active');
+            document.getElementById('pageMainTitle').textContent = "Knowledge Retrieval & Resolution Generation";
+            document.getElementById('pageMainSubtitle').textContent = "RAG-powered troubleshooting and automated response generation";
+        } else if (viewName === 'history') {
+            document.getElementById('view-history').style.display = 'block';
+            document.getElementById('sideNavHistory').classList.add('active');
+            document.getElementById('pageMainTitle').textContent = "Ingested Tickets Feed";
+            document.getElementById('pageMainSubtitle').textContent = "Search and review all historical tickets stored in SQLite";
+            refreshTickets();
+        } else if (viewName === 'analytics') {
+            document.getElementById('view-analytics').style.display = 'block';
+            document.getElementById('sideNavAnalytics').classList.add('active');
+            document.getElementById('pageMainTitle').textContent = "System Analytics & Benchmarks";
+            document.getElementById('pageMainSubtitle').textContent = "Real-time performance monitoring across classification and RAG retrieval";
+        }
+    }
+
+    // ITIL Priority Matrix (P1, P2, P3) & Incident Activities Workflow
+    const PRIORITY_MATRIX_CLIENT = {
+        P1: {
+            code: 'P1',
+            title: '🔴 P1 – Critical / Service Down',
+            badgeClass: 'badge-priority-P1 fw-bold',
+            badgeText: '🔴 P1 Critical',
+            activities: [
+                'Immediate investigation',
+                'Incident escalation',
+                'Root-cause analysis',
+                'Emergency fix',
+                'Service restoration',
+                'Incident report'
+            ],
+            patterns: [
+                { regex: /\bcomplete\s+system\s+(or\s+)?network\s+outage\b/i, name: "Complete system or network outage" },
+                { regex: /\bcomplete\s+(system|network)\s+outage\b/i, name: "Complete system/network outage" },
+                { regex: /\bmultiple\s+users\s+unable\s+to\s+work\b/i, name: "Multiple users unable to work" },
+                { regex: /\bunable\s+to\s+work\b/i, name: "Multiple users unable to work" },
+                { regex: /\bserver\s*(\/|\s+or\s+)?database\s+unavailable\b/i, name: "Server/database unavailable" },
+                { regex: /\b(server|database)\s+unavailable\b/i, name: "Server/database unavailable" },
+                { regex: /\b(server|database)\s+(is\s+)?down\b/i, name: "Server/database down" },
+                { regex: /\bsecurity\s+breach\s+(or\s+)?suspected\s+cyberattack\b/i, name: "Security breach or suspected cyberattack" },
+                { regex: /\bsecurity\s+breach\b/i, name: "Security breach" },
+                { regex: /\bsuspected\s+cyberattack\b/i, name: "Suspected cyberattack" },
+                { regex: /\bcyberattack\b/i, name: "Cyberattack" },
+                { regex: /\bcritical\s+business\s+application\s+down\b/i, name: "Critical business application down" },
+                { regex: /\bservice\s+down\b/i, name: "Service Down" },
+                { regex: /\bcritical\b/i, name: "Critical" },
+                { regex: /\bmission\s*[- ]?critical\b/i, name: "Mission Critical" },
+                { regex: /\bemergency\b/i, name: "Emergency" },
+                { regex: /\bpriority\s*1\b/i, name: "Priority 1" }
+            ]
+        },
+        P2: {
+            code: 'P2',
+            title: '🟠 P2 – High Impact / Degraded Service',
+            badgeClass: 'badge-priority-P2 fw-bold',
+            badgeText: '🟠 P2 High',
+            activities: [
+                'Troubleshooting',
+                'Log analysis',
+                'Workaround',
+                'Technical escalation if required',
+                'Fix',
+                'User confirmation',
+                'Ticket closure'
+            ],
+            patterns: [
+                { regex: /\bmajor\s+feature\s+not\s+working\b/i, name: "Major feature not working" },
+                { regex: /\bfeature\s+not\s+working\b/i, name: "Major feature not working" },
+                { regex: /\bvpn\s+issues\s+affecting\s+several\s+users\b/i, name: "VPN issues affecting several users" },
+                { regex: /\bvpn\s+issues\b/i, name: "VPN issues" },
+                { regex: /\bslow\s+application\s+(or\s+)?network\s+performance\b/i, name: "Slow application or network performance" },
+                { regex: /\bdegraded\s+service\b/i, name: "Degraded Service" },
+                { regex: /\bhigh\s+impact\b/i, name: "High Impact" },
+                { regex: /\bemail\s*(\/|\s+or\s+)?service\s+disruption\s+for\s+a\s+department\b/i, name: "Email/service disruption for a department" },
+                { regex: /\bhardware\s+failure\s+affecting\s+business\s+operations\b/i, name: "Hardware failure affecting business operations" },
+                { regex: /\bhardware\s+failure\b/i, name: "Hardware failure" },
+                { regex: /(?<!non[- ])\burgent(ly)?\b/i, name: "Urgent" },
+                { regex: /\bsevere\b/i, name: "Severe" },
+                { regex: /\battention\s+required\b/i, name: "Attention Required" },
+                { regex: /\bneeds\s+attention\b/i, name: "Needs Attention" },
+                { regex: /\btime\s*[- ]?sensitive\b/i, name: "Time Sensitive" },
+                { regex: /\bpriority\s*2\b/i, name: "Priority 2" }
+            ]
+        },
+        P3: {
+            code: 'P3',
+            title: '🟢 P3 – Normal / Routine Request',
+            badgeClass: 'badge-priority-P3 fw-bold',
+            badgeText: '🟢 P3 Normal',
+            activities: [
+                'Verify request',
+                'Process request',
+                'Configure/provide service',
+                'Inform user',
+                'Update ticket',
+                'Close ticket'
+            ],
+            patterns: [
+                { regex: /\bpassword\s+reset\b/i, name: "Password reset" },
+                { regex: /\bsoftware\s+installation\s+request\b/i, name: "Software installation request" },
+                { regex: /\baccess\s*(\/|\s+or\s+)?permission\s+request\b/i, name: "Access/permission request" },
+                { regex: /\bprinter\s+configuration\b/i, name: "Printer configuration" },
+                { regex: /\bnew\s+user\s+setup\b/i, name: "New user setup" },
+                { regex: /\bgeneral\s+it\s+questions?\b/i, name: "General IT questions" },
+                { regex: /\broutine\s+request\b/i, name: "Routine Request" },
+                { regex: /\bwhen\s+available\b/i, name: "When Available" },
+                { regex: /\bnon\s*[- ]?urgent(ly)?\b/i, name: "Non-Urgent" },
+                { regex: /\bpriority\s*3\b/i, name: "Priority 3" }
+            ]
+        }
+    };
+
+    function updateLivePriority() {
+        const text = document.getElementById('intakeMessage')?.value || '';
+        const txtEl = document.getElementById('livePriorityText');
+        const badgeEl = document.getElementById('livePriorityBadge');
+        if (!txtEl || !badgeEl) return;
+
+        if (!text.trim()) {
+            txtEl.innerHTML = "Priority will be detected automatically from text keywords or ML model.";
+            badgeEl.className = "badge bg-secondary";
+            badgeEl.textContent = "Awaiting Input";
+            return;
+        }
+
+        for (const [code, tier] of Object.entries(PRIORITY_MATRIX_CLIENT)) {
+            for (const item of tier.patterns) {
+                if (item.regex.test(text)) {
+                    badgeEl.className = `badge ${tier.badgeClass}`;
+                    badgeEl.innerHTML = tier.badgeText;
+                    txtEl.innerHTML = `<strong>${tier.title}</strong> &bull; Trigger: <em>"${item.name}"</em>`;
+                    return;
+                }
+            }
+        }
+
+        badgeEl.className = "badge bg-light text-primary border";
+        badgeEl.innerHTML = '<i class="bi bi-cpu me-1"></i> ML Prediction';
+        txtEl.innerHTML = "No rule keyword detected. Classification ML model will predict priority.";
+    }
+
+    // Character counter and live priority detection for intake form
+    const intakeMsg = document.getElementById('intakeMessage');
+    const intakeCount = document.getElementById('intakeCharCount');
+    if (intakeMsg) {
+        intakeMsg.addEventListener('input', () => {
+            if (intakeCount) intakeCount.textContent = intakeMsg.value.length;
+            updateLivePriority();
+        });
+    }
+
+    // Presets for Intake Form
+    function fillIntakePreset(type) {
+        if (type === 'p1_outage') {
+            document.getElementById('intakeTitle').value = "Complete system or network outage across primary data center";
+            document.getElementById('intakeMessage').value = "Complete system or network outage detected! Multiple users unable to work as server/database unavailable. Critical business application down.";
+        } else if (type === 'p1_security') {
+            document.getElementById('intakeTitle').value = "Security breach or suspected cyberattack on authentication gateway";
+            document.getElementById('intakeMessage').value = "Potential security breach or suspected cyberattack detected on corporate single sign-on gateway. Server unavailable and immediate investigation required.";
+        } else if (type === 'p2_vpn') {
+            document.getElementById('intakeTitle').value = "VPN issues affecting several users on remote sales team";
+            document.getElementById('intakeMessage').value = "VPN issues affecting several users across the regional sales department. Major feature not working and slow application or network performance reported.";
+        } else if (type === 'p2_hardware') {
+            document.getElementById('intakeTitle').value = "Hardware failure affecting business operations in shipping bay";
+            document.getElementById('intakeMessage').value = "Hardware failure affecting business operations on the warehouse packing line. Email/service disruption for a department.";
+        } else if (type === 'p3_password') {
+            document.getElementById('intakeTitle').value = "Password reset request for domain account";
+            document.getElementById('intakeMessage').value = "Please assist with a password reset for locked domain user account. Routine request.";
+        } else if (type === 'p3_software') {
+            document.getElementById('intakeTitle').value = "Software installation request and printer configuration";
+            document.getElementById('intakeMessage').value = "Software installation request for analytics package, access/permission request for team shared drive, and Floor 3 printer configuration.";
+        }
+        if (intakeCount) intakeCount.textContent = document.getElementById('intakeMessage').value.length;
+        updateLivePriority();
+    }
+
+    // Submit Intake Ticket
+    let lastClassifiedTicket = null;
+
+    async function submitIntakeTicket(e) {
+        e.preventDefault();
+        const btn = document.getElementById('intakeSubmitBtn');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Classifying...';
+        btn.disabled = true;
+
+        const payload = {
+            employee_name: document.getElementById('intakeEmpName').value,
+            email: document.getElementById('intakeEmail').value,
+            title: document.getElementById('intakeTitle').value,
+            department: document.getElementById('intakeDepartment').value,
+            message: document.getElementById('intakeMessage').value
+        };
+
+        try {
+            const res = await fetch('/classify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            if (res.ok) {
+                lastClassifiedTicket = data;
+                document.getElementById('intakeResultPlaceholder').style.display = 'none';
+                document.getElementById('intakeResultBody').style.display = 'block';
+
+                document.getElementById('intakeResultTicketId').textContent = data.ticket_id;
+                document.getElementById('resIntakeCategory').textContent = data.category;
+                document.getElementById('resIntakeSubcategory').textContent = (data.subcategory || '').replace(/_/g, ' ');
+                
+                document.getElementById('resIntakeSeverity').innerHTML = `<span class="badge badge-priority-${data.severity}">${data.severity}</span>`;
+                const prioDot = data.priority_code === 'P1' ? '🔴 ' : (data.priority_code === 'P2' ? '🟠 ' : '🟢 ');
+                document.getElementById('resIntakePriorityCode').innerHTML = `<span class="badge badge-priority-${data.priority_code || 'P3'} fw-bold">${prioDot}${data.priority_code || 'P3'}</span>`;
+                document.getElementById('resIntakePriority').innerHTML = `<span class="badge badge-priority-${data.priority}">${data.priority}</span>`;
+                
+                const prioDetail = document.getElementById('resIntakePriorityDetail');
+                if (prioDetail) {
+                    if (data.priority_keyword) {
+                        const dot = data.priority_code === 'P1' ? '🔴' : (data.priority_code === 'P2' ? '🟠' : '🟢');
+                        prioDetail.style.display = 'block';
+                        prioDetail.innerHTML = `
+                            <div class="p-2 rounded bg-white border small d-flex align-items-center justify-content-between text-dark" style="font-size: 0.82rem;">
+                                <div>
+                                    <i class="bi bi-bullseye text-danger me-1"></i>
+                                    <span class="text-muted">Detected Symptom:</span>
+                                    <strong>${data.priority_keyword}</strong>
+                                </div>
+                                <span class="badge bg-light text-muted border ms-2 text-nowrap">${dot} ${data.priority_code || 'ITIL'}</span>
+                            </div>
+                        `;
+                    } else {
+                        prioDetail.style.display = 'none';
+                    }
+                }
+
+                // Render Recommended ITIL Incident Activities (SOP Workflow)
+                const actBox = document.getElementById('resIntakeActivitiesBox');
+                const actSteps = document.getElementById('resIntakeActivitiesSteps');
+                const actBadge = document.getElementById('resIntakeActivitiesBadge');
+                if (actBox && actSteps) {
+                    const activities = data.incident_activities || (data.priority_code === 'P1' ? 
+                        ['Immediate investigation', 'Incident escalation', 'Root-cause analysis', 'Emergency fix', 'Service restoration', 'Incident report'] : 
+                        (data.priority_code === 'P2' ? 
+                            ['Troubleshooting', 'Log analysis', 'Workaround', 'Technical escalation if required', 'Fix', 'User confirmation', 'Ticket closure'] : 
+                            ['Verify request', 'Process request', 'Configure/provide service', 'Inform user', 'Update ticket', 'Close ticket']));
+                    
+                    const badgeClass = data.priority_code === 'P1' ? 'bg-danger' : (data.priority_code === 'P2' ? 'bg-warning text-dark' : 'bg-success');
+                    if (actBadge) {
+                        actBadge.className = `badge ${badgeClass}`;
+                        actBadge.textContent = `${data.priority_code || 'ITIL'} SOP Protocol`;
+                    }
+                    
+                    actSteps.innerHTML = activities.map((act, idx) => `
+                        <span class="badge bg-white text-dark border shadow-sm px-2.5 py-2 mb-1 me-1" style="font-size: 0.81rem; font-weight: 500;">
+                            <span class="badge ${badgeClass} me-1">${idx + 1}</span> ${act}
+                        </span>
+                    `).join('');
+                    actBox.style.display = 'block';
+                }
+
+                document.getElementById('resIntakeSentiment').innerHTML = `<span class="badge badge-sentiment-${data.sentiment}">${data.sentiment}</span>`;
+                document.getElementById('resIntakeConfidence').textContent = `${Math.round(data.overall_confidence * 100)}%`;
+                
+                const statusClass = `badge-status-${data.ticket_status.replace(' ', '-')}`;
+                document.getElementById('resIntakeStatus').innerHTML = `<span class="badge ${statusClass}">${data.ticket_status}</span>`;
+            }
+        } catch (err) {
+            alert('Failed to classify ticket. Check connection.');
+        }
+
+        btn.innerHTML = '<i class="bi bi-lightning-charge-fill me-1"></i> Ingest & Classify Ticket';
+        btn.disabled = false;
+    }
+
+    // Direct Transfer from Intake Form to RAG Engine
+    function sendIntakeToRAG() {
+        if (!lastClassifiedTicket) return;
+        currentTicket = {
+            id: lastClassifiedTicket.ticket_id,
+            title: lastClassifiedTicket.title,
+            desc: lastClassifiedTicket.customer_message,
+            category: lastClassifiedTicket.category,
+            priority: lastClassifiedTicket.priority,
+            time: "Just now",
+            query: lastClassifiedTicket.customer_message
+        };
+
+        document.getElementById('ticketIdDisplay').textContent = currentTicket.id;
+        document.getElementById('ticketTitleDisplay').textContent = currentTicket.title;
+        document.getElementById('ticketDescDisplay').textContent = currentTicket.desc;
+        document.getElementById('ticketCatDisplay').textContent = currentTicket.category;
+        document.getElementById('ticketPriDisplay').textContent = currentTicket.priority;
+        document.getElementById('ticketTimeDisplay').textContent = "Just now";
+        document.getElementById('searchQueryInput').value = currentTicket.desc.substring(0, 60);
+
+        switchView('rag');
+        triggerResolve();
+    }
+
+    // RAG Preset Scenarios matching Slide 3
+    const SCENARIOS = {
+        vpn: {
+            id: "#T-2023-4521",
+            title: "VPN Connection Failing on Corporate Network",
+            desc: "Unable to connect to VPN since this morning. Error message: \"Connection timed out. Please check your network settings and try again.\" Tried restarting the client but issue persists.",
+            category: "Network Connectivity",
+            priority: "High Priority",
+            time: "15 min ago",
+            query: "VPN connection timeout corporate network"
+        },
+        password: {
+            id: "#T-2023-4522",
+            title: "Password Expired & User Locked Out of SSPR Portal",
+            desc: "I cannot log in to access the intranet portal. Repeated password attempts locked my account. Please reset my Active Directory credentials urgently.",
+            category: "Account & Security",
+            priority: "Critical Priority",
+            time: "20 min ago",
+            query: "password reset account locked out portal"
+        },
+        payment: {
+            id: "#T-2023-4523",
+            title: "Duplicate Debit Deduction on Failed Order Transaction",
+            desc: "My payment failed on the checkout screen but Rs. 5000 was deducted twice from my bank account. Please review transaction logs and initiate a refund.",
+            category: "Payment",
+            priority: "High Priority",
+            time: "32 min ago",
+            query: "payment duplicate charge transaction refund"
+        },
+        crash: {
+            id: "#T-2023-4524",
+            title: "Application Freezes & Crashes on Launch",
+            desc: "The desktop enterprise application crashes immediately upon opening with memory access violation error. Reboots did not fix the problem.",
+            category: "Technical",
+            priority: "Medium Priority",
+            time: "45 min ago",
+            query: "application crash freeze memory error launch"
+        },
+        software: {
+            id: "#T-2023-4525",
+            title: "Commercial Software Installation License Request",
+            desc: "Need installation approval and license deployment for developer productivity suite on company laptop.",
+            category: "Software",
+            priority: "Low Priority",
+            time: "1 hour ago",
+            query: "software installation license request portal"
+        }
+    };
+
+    let currentTicket = SCENARIOS['vpn'];
+
+    function loadTicketScenario(key) {
+        document.querySelectorAll('#view-rag .preset-pill').forEach(el => el.classList.remove('active'));
+        event.target.classList.add('active');
+
+        const s = SCENARIOS[key];
+        currentTicket = s;
+        document.getElementById('ticketIdDisplay').textContent = s.id;
+        document.getElementById('ticketTitleDisplay').textContent = s.title;
+        document.getElementById('ticketDescDisplay').textContent = s.desc;
+        document.getElementById('ticketCatDisplay').textContent = s.category;
+        document.getElementById('ticketPriDisplay').textContent = s.priority;
+        document.getElementById('ticketTimeDisplay').textContent = s.time;
+        document.getElementById('searchQueryInput').value = s.query;
+
+        triggerResolve();
+    }
+
+    function loadAndRunCustomTicket(id, title, desc, cat, pri) {
+        currentTicket = {
+            id: id,
+            title: title || desc.substring(0, 40),
+            desc: desc,
+            category: cat,
+            priority: pri,
+            time: "Just now",
+            query: desc
+        };
+        document.getElementById('ticketIdDisplay').textContent = id;
+        document.getElementById('ticketTitleDisplay').textContent = currentTicket.title;
+        document.getElementById('ticketDescDisplay').textContent = desc;
+        document.getElementById('ticketCatDisplay').textContent = cat;
+        document.getElementById('ticketPriDisplay').textContent = pri;
+        document.getElementById('ticketTimeDisplay').textContent = "Just now";
+        document.getElementById('searchQueryInput').value = desc.substring(0, 60);
+
+        switchView('rag');
+        triggerResolve();
+    }
+
+    // Trigger RAG Resolution
+    async function triggerResolve() {
+        const btn = document.getElementById('generateBtn');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Analyzing & Retrieving...';
+        btn.disabled = true;
+
+        document.getElementById('ticketStatusPill').textContent = "Processing";
+        document.getElementById('ticketStatusPill').style.background = "#fef3c7";
+        document.getElementById('ticketStatusPill').style.color = "#b45309";
+
+        const s1 = document.getElementById('wfStep1');
+        const s2 = document.getElementById('wfStep2');
+        const s3 = document.getElementById('wfStep3');
+        const s4 = document.getElementById('wfStep4');
+
+        // Step 1: Active
+        s1.className = "workflow-step active";
+        s2.className = "workflow-step";
+        s3.className = "workflow-step";
+        s4.className = "workflow-step";
+
+        const query = document.getElementById('searchQueryInput').value.trim() || currentTicket.desc;
+
+        try {
+            // Initiate API call and staged animation in parallel
+            const fetchPromise = fetch('/api/rag/resolve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: currentTicket.id,
+                    title: currentTicket.title,
+                    description: currentTicket.desc,
+                    query: query,
+                    category: currentTicket.category,
+                    priority: currentTicket.priority
+                })
+            });
+
+            // Stage 1 -> Stage 2: Semantic KB Search
+            await new Promise(r => setTimeout(r, 350));
+            s1.className = "workflow-step completed";
+            s2.className = "workflow-step active";
+
+            // Stage 2 -> Stage 3: Context Augmentation
+            await new Promise(r => setTimeout(r, 450));
+            s2.className = "workflow-step completed";
+            s3.className = "workflow-step active";
+
+            // Stage 3 -> Stage 4: Resolution Formulation
+            await new Promise(r => setTimeout(r, 350));
+            s3.className = "workflow-step completed";
+            s4.className = "workflow-step active";
+
+            const res = await fetchPromise;
+            const data = await res.json();
+
+            // Final step completion
+            await new Promise(r => setTimeout(r, 350));
+            s4.className = "workflow-step completed";
+
+            if (res.ok) {
+                // Populate retrieved documents
+                const docContainer = document.getElementById('retrievedArticlesContainer');
+                docContainer.innerHTML = '';
+
+                if (data.retrieved_documents && data.retrieved_documents.length > 0) {
+                    document.getElementById('retrievalCount').textContent = `${data.retrieved_documents.length} Articles Found`;
+                    data.retrieved_documents.forEach(doc => {
+                        const card = document.createElement('div');
+                        card.className = 'kb-card';
+                        card.innerHTML = `
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="kb-title">${doc.title}</span>
+                                    <span class="kb-category-badge">${doc.category}</span>
+                                </div>
+                                <span class="kb-relevance">${doc.relevance_pct}% relevance</span>
+                            </div>
+                            <div class="kb-snippet">${doc.content.substring(0, 140)}...</div>
+                            <small class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-shield-check text-primary"></i> Source ID: ${doc.id}</small>
+                        `;
+                        docContainer.appendChild(card);
+                    });
+                } else {
+                    document.getElementById('retrievalCount').textContent = 'No Articles Found';
+                    docContainer.innerHTML = `<div class="alert alert-warning py-2 small mb-0"><i class="bi bi-exclamation-triangle me-1"></i> No KB articles matched the minimum relevance threshold (&gt;=0.30).</div>`;
+                }
+
+                // Populate Technical Diagnosis
+                if (data.diagnosis) {
+                    document.getElementById('diagnosisText').textContent = data.diagnosis;
+                }
+
+                // Populate Grounding Badge
+                if (data.grounding && data.grounding.score) {
+                    document.getElementById('groundingBadge').innerHTML = `<i class="bi bi-shield-check me-1"></i> ${data.grounding.score}% Grounded`;
+                }
+
+                // Populate Customer Response Draft
+                if (data.customer_draft) {
+                    document.getElementById('customerDraftText').textContent = data.customer_draft;
+                }
+
+                // Populate Resolution Steps with Citations
+                const resContainer = document.getElementById('resolutionStepsContainer');
+                resContainer.innerHTML = '';
+
+                if (data.steps && data.steps.length > 0) {
+                    data.steps.forEach(s => {
+                        const stepEl = document.createElement('div');
+                        stepEl.className = 'resolution-item';
+                        stepEl.innerHTML = `
+                            <span class="resolution-arrow">&rarr;</span>
+                            <div>
+                                <span>${s.action}</span>
+                                <div><span class="citation-tag">Source: ${s.source_id} – ${s.source_title}</span></div>
+                            </div>
+                        `;
+                        resContainer.appendChild(stepEl);
+                    });
+                } else {
+                    resContainer.innerHTML = `<p class="small text-muted mb-0">${data.resolution || 'No resolution generated.'}</p>`;
+                }
+
+                // Update Metrics (Slide 3 & 55-59)
+                if (data.metrics) {
+                    document.getElementById('metricRetrievalAcc').textContent = `${Math.round(data.metrics.retrieval_accuracy)}%`;
+                    document.getElementById('metricResolutionRate').textContent = `${Math.round(data.metrics.resolution_rate)}%`;
+                    document.getElementById('metricResponseTime').textContent = `${data.metrics.average_response_time}s`;
+                }
+
+                document.getElementById('ticketStatusPill').textContent = "Resolved";
+                document.getElementById('ticketStatusPill').style.background = "#d1fae5";
+                document.getElementById('ticketStatusPill').style.color = "#065f46";
+            }
+        } catch (e) {
+            console.error(e);
+        }
+
+        btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Re-Run RAG';
+        btn.disabled = false;
+    }
+
+    // Knowledge Base Articles Loader
+    let allKBDocuments = [];
+    async function loadKBArticles() {
+        const grid = document.getElementById('kbArticlesGrid');
+        if (allKBDocuments.length > 0) return;
+        try {
+            const res = await fetch('/api/rag/kb');
+            allKBDocuments = await res.json();
+            renderKBGrid(allKBDocuments);
+        } catch (e) {
+            grid.innerHTML = '<div class="col-12 text-center text-muted">Failed to load articles.</div>';
+        }
+    }
+
+    function renderKBGrid(docs) {
+        const grid = document.getElementById('kbArticlesGrid');
+        if (!docs || docs.length === 0) {
+            grid.innerHTML = '<div class="col-12 text-center text-muted">No articles found matching filter.</div>';
+            return;
+        }
+        grid.innerHTML = docs.map(d => `
+            <div class="col-md-6">
+                <div class="kb-card h-100 p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge bg-primary bg-opacity-10 text-primary">${d.category}</span>
+                        <code class="text-muted small">${d.id}</code>
+                    </div>
+                    <h6 class="fw-bold text-dark mt-2 mb-2">${d.title}</h6>
+                    <p class="small text-muted mb-0" style="white-space: pre-line; line-height: 1.45;">${d.content}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function filterKBArticles() {
+        const q = document.getElementById('kbFilterInput').value.toLowerCase().trim();
+        const filtered = allKBDocuments.filter(d => 
+            d.title.toLowerCase().includes(q) || 
+            d.category.toLowerCase().includes(q) || 
+            d.content.toLowerCase().includes(q)
+        );
+        renderKBGrid(filtered);
+    }
+
+    // Refresh Ingested Tickets
+    async function refreshTickets() {
+        try {
+            const res = await fetch('/api/tickets');
+            const data = await res.json();
+            const tbody = document.getElementById('ticketsBody');
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">No tickets found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td class="ps-4"><code>${t.ticket_id}</code></td>
+                    <td><small class="fw-bold">${t.employee_name || 'Employee'}</small></td>
+                    <td><small class="text-muted">${t.department || 'General'}</small></td>
+                    <td title="${t.customer_message}">${t.customer_message.substring(0, 50)}${t.customer_message.length > 50 ? '...' : ''}</td>
+                    <td><span class="badge bg-primary bg-opacity-10 text-primary">${t.category}</span></td>
+                    <td><span class="badge badge-priority-${t.priority_code || 'P3'}">${t.priority_code || 'P3'}</span></td>
+                    <td><span class="badge bg-success bg-opacity-10 text-success">${t.ticket_status}</span></td>
+                    <td class="text-end pe-4">
+                        <button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.78rem;"
+                                onclick="loadAndRunCustomTicket('${t.ticket_id}', '${t.title}', '${(t.customer_message || '').replace(/'/g, "\\'")}', '${t.category}', '${t.priority}')">
+                            RAG Solve &rarr;
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) {}
+    }
+
+    // Dashboard Data Loader
+    async function loadDashboardData() {
+        try {
+            const [statsRes, ticketsRes] = await Promise.all([
+                fetch('/api/stats'),
+                fetch('/api/tickets')
+            ]);
+            const stats = await statsRes.json();
+            const tickets = await ticketsRes.json();
+
+            if (stats && stats.total_tickets) {
+                const totalEl = document.getElementById('dashTotalTickets');
+                if (totalEl) totalEl.textContent = stats.total_tickets;
+            }
+
+            const tbody = document.getElementById('dashRecentTicketsTable');
+            if (tbody) {
+                if (tickets && tickets.length > 0) {
+                    const recent = tickets.slice(0, 5);
+                    tbody.innerHTML = recent.map(t => {
+                        const safeTitle = (t.title || '').replace(/'/g, "\\'");
+                        const safeMsg = (t.customer_message || '').replace(/'/g, "\\'");
+                        return `
+                        <tr>
+                            <td><code>${t.ticket_id}</code></td>
+                            <td class="fw-semibold text-dark" title="${t.customer_message}">
+                                ${(t.title || t.customer_message).substring(0, 45)}${(t.title || t.customer_message).length > 45 ? '...' : ''}
+                            </td>
+                            <td><span class="badge bg-primary bg-opacity-10 text-primary">${t.category}</span></td>
+                            <td><span class="badge badge-priority-${t.priority_code || 'P3'}">${t.priority_code || 'P3'}</span></td>
+                            <td><small class="text-muted">${t.employee_name || 'Employee'}</small></td>
+                            <td><span class="badge bg-success bg-opacity-10 text-success">${t.ticket_status}</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-primary py-0 px-2 fw-bold" style="font-size: 0.76rem;"
+                                        onclick="loadAndRunCustomTicket('${t.ticket_id}', '${safeTitle}', '${safeMsg}', '${t.category}', '${t.priority}')">
+                                    ⚡ Solve with RAG
+                                </button>
+                            </td>
+                        </tr>
+                        `;
+                    }).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-3 text-muted">No tickets found. Submit a ticket from the intake form.</td></tr>';
+                }
+            }
+        } catch (err) {
+            console.error('Error loading dashboard data:', err);
+        }
+    }
+
+    // Copy Customer Draft Response
+    function copyCustomerDraft() {
+        const text = document.getElementById('customerDraftText').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.getElementById('copyDraftBtn');
+            btn.innerHTML = '<i class="bi bi-check2 me-1"></i> Copied!';
+            btn.classList.replace('btn-outline-primary', 'btn-success');
+            setTimeout(() => {
+                btn.innerHTML = '<i class="bi bi-clipboard me-1"></i> Copy Draft';
+                btn.classList.replace('btn-success', 'btn-outline-primary');
+            }, 2500);
+        });
+    }
+
+    // Initialize on page load
+    window.addEventListener('DOMContentLoaded', () => {
+        loadDashboardData();
+    });
+</script>
+</body>
+</html>

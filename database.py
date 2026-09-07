@@ -1,0 +1,403 @@
+"""
+SupportPilot — Database Layer
+SQLite database for storing classified support tickets and user accounts.
+"""
+
+import sqlite3
+import os
+from datetime import datetime
+from werkzeug.security import generate_password_hash, check_password_hash
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tickets.db")
+
+
+def get_connection():
+    """Get a database connection with row factory."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    """Initialize the database and create or migrate tickets and users tables."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    # 1. Tickets Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS tickets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id TEXT UNIQUE NOT NULL,
+            employee_name TEXT DEFAULT 'Employee',
+            email TEXT DEFAULT 'user@company.com',
+            title TEXT DEFAULT 'Support Request',
+            customer_message TEXT NOT NULL,
+            department TEXT DEFAULT 'General',
+            category TEXT NOT NULL,
+            subcategory TEXT NOT NULL,
+            intent TEXT NOT NULL,
+            severity TEXT DEFAULT 'Medium',
+            priority TEXT NOT NULL,
+            priority_code TEXT DEFAULT 'P3',
+            sentiment TEXT NOT NULL,
+            confidence_category REAL,
+            confidence_subcategory REAL,
+            confidence_priority REAL,
+            confidence_sentiment REAL,
+            confidence REAL,
+            ticket_status TEXT DEFAULT 'Open',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # 2. Users Table for Authentication & Registration
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            department TEXT DEFAULT 'IT Support',
+            password_hash TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Ensure default admin user exists
+    cursor.execute("SELECT id FROM users WHERE email = ?", ("admin@supportpilot.ai",))
+    if not cursor.fetchone():
+        cursor.execute("""
+            INSERT INTO users (name, email, department, password_hash, created_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            "Admin User",
+            "admin@supportpilot.ai",
+            "IT Support",
+            generate_password_hash("admin123"),
+            datetime.now().isoformat()
+        ))
+
+    # Automatic schema migration for tickets table
+    existing_cols = [row["name"] for row in cursor.execute("PRAGMA table_info(tickets)").fetchall()]
+    new_cols = {
+        "employee_name": "TEXT DEFAULT 'Employee'",
+        "email": "TEXT DEFAULT 'user@company.com'",
+        "title": "TEXT DEFAULT 'Support Request'",
+        "department": "TEXT DEFAULT 'General'",
+        "severity": "TEXT DEFAULT 'Medium'",
+        "priority_code": "TEXT DEFAULT 'P3'",
+        "confidence": "REAL DEFAULT 0.0",
+    }
+    for col, col_type in new_cols.items():
+        if col not in existing_cols:
+            try:
+                cursor.execute(f"ALTER TABLE tickets ADD COLUMN {col} {col_type}")
+            except Exception:
+                pass
+
+    conn.commit()
+    conn.close()
+
+    # Automatically seed/update tickets from knowledge_base_tickets.json
+    seed_tickets_from_json()
+
+
+def seed_tickets_from_json():
+    """Seed tickets table with all 250 records from Data/knowledge_base_tickets.json."""
+    import json
+    json_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "knowledge_base_tickets.json")
+    if not os.path.exists(json_path):
+        return
+
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            tickets_data = json.load(f)
+    except Exception as e:
+        print(f"⚠️ Error reading {json_path}: {e}")
+        return
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM tickets")
+    count = cursor.fetchone()[0]
+
+    if count < len(tickets_data):
+        priority_map = {"Critical": "P1", "High": "P2", "Medium": "P3", "Low": "P4"}
+        for t in tickets_data:
+            tid = t.get("ticket_id")
+            cursor.execute("SELECT id FROM tickets WHERE ticket_id = ?", (tid,))
+            if cursor.fetchone():
+                continue
+
+            msg = t.get("customer_message", "")
+            title = msg[:45] + "..." if len(msg) > 45 else msg
+            pri = t.get("priority", "Medium")
+            pri_code = priority_map.get(pri, "P3")
+            conf = float(t.get("ai_confidence", 0.90))
+
+            cursor.execute("""
+                INSERT INTO tickets (
+                    ticket_id, employee_name, email, title, customer_message, department,
+                    category, subcategory, intent, severity, priority, priority_code,
+                    sentiment, confidence, ticket_status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                tid,
+                "Support Client",
+                "client@supportpilot.ai",
+                title,
+                msg,
+                t.get("category", "General"),
+                t.get("category", "General"),
+                t.get("subcategory", "general_inquiry"),
+                t.get("intent", "general_inquiry"),
+                pri,
+                pri,
+                pri_code,
+                t.get("sentiment", "Neutral"),
+                conf,
+                t.get("ticket_status", "AI Resolved"),
+                datetime.now().isoformat()
+            ))
+        conn.commit()
+        cursor.execute("SELECT COUNT(*) FROM tickets")
+        new_count = cursor.fetchone()[0]
+        print(f"✅ Synchronized database tickets from knowledge_base_tickets.json: {new_count} total tickets.")
+    conn.close()
+
+
+# ─────────────────────────────────────────────
+# USER REGISTRATION & AUTHENTICATION
+# ─────────────────────────────────────────────
+
+def create_user(name: str, email: str, department: str, password: str):
+    """
+    Register a new user account.
+    Returns (success: bool, result_or_message)
+    """
+    email_clean = email.strip().lower()
+    name_clean = name.strip() or "Employee"
+    dept_clean = department.strip() or "General"
+
+    if not email_clean or "@" not in email_clean:
+        return False, "Please provide a valid email address."
+    if len(password) < 4:
+        return False, "Password must be at least 4 characters long."
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id FROM users WHERE email = ?", (email_clean,))
+    if cursor.fetchone():
+        conn.close()
+        return False, f"An account with email '{email_clean}' already exists. Please sign in."
+
+    pwd_hash = generate_password_hash(password)
+    cursor.execute("""
+        INSERT INTO users (name, email, department, password_hash, created_at)
+        VALUES (?, ?, ?, ?, ?)
+    """, (name_clean, email_clean, dept_clean, pwd_hash, datetime.now().isoformat()))
+    conn.commit()
+
+    user_id = cursor.lastrowid
+    cursor.execute("SELECT id, name, email, department, created_at FROM users WHERE id = ?", (user_id,))
+    user = dict(cursor.fetchone())
+    conn.close()
+    return True, user
+
+
+def authenticate_user(email_or_username: str, password: str):
+    """
+    Authenticate user by email or name.
+    Returns user dict if valid, else None.
+    """
+    clean_val = email_or_username.strip().lower()
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM users WHERE email = ? OR name = ?", (clean_val, email_or_username.strip()))
+    row = cursor.fetchone()
+    conn.close()
+
+    if not row:
+        # Fallback for default demo access
+        if (clean_val in ("admin@supportpilot.ai", "admin")) and password in ("admin123", "admin"):
+            return {
+                "id": 1,
+                "name": "Admin User",
+                "email": "admin@supportpilot.ai",
+                "department": "IT Support"
+            }
+        return None
+
+    user = dict(row)
+    if check_password_hash(user["password_hash"], password) or user["password_hash"] == password:
+        return {
+            "id": user["id"],
+            "name": user["name"],
+            "email": user["email"],
+            "department": user["department"]
+        }
+
+    # Demo fallback
+    if user["email"] == "admin@supportpilot.ai" and password in ("admin123", "admin"):
+        return {
+            "id": user["id"],
+            "name": user["name"],
+            "email": user["email"],
+            "department": user["department"]
+        }
+
+    return None
+
+
+def get_user_by_email(email: str):
+    """Retrieve user record by email."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, email, department, created_at FROM users WHERE email = ?", (email.strip().lower(),))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+# ─────────────────────────────────────────────
+# TICKET CRUD & GENERATION
+# ─────────────────────────────────────────────
+
+def generate_ticket_id():
+    """Generate a unique ticket ID like TKT-200001."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT MAX(id) FROM tickets")
+    result = cursor.fetchone()[0]
+    conn.close()
+    next_id = (result or 0) + 1
+    return f"TKT-{200000 + next_id}"
+
+
+def save_ticket(ticket_data):
+    """Save a classified ticket to the database."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    ticket_id = generate_ticket_id()
+
+    # Extract fields with safe defaults
+    msg = ticket_data.get("customer_message") or ticket_data.get("description") or ""
+    emp = ticket_data.get("employee_name") or ticket_data.get("employee") or "Employee"
+    email = ticket_data.get("email") or "user@company.com"
+    title = ticket_data.get("title") or (msg[:40] + "..." if len(msg) > 40 else msg)
+    dept = ticket_data.get("department") or "General"
+    cat = ticket_data.get("category", "General")
+    subcat = ticket_data.get("subcategory", "general_inquiry")
+    intent = ticket_data.get("intent", subcat)
+    sev = ticket_data.get("severity", ticket_data.get("priority", "Medium"))
+    pri = ticket_data.get("priority", "Medium")
+    pri_code = ticket_data.get("priority_code", "P3")
+    sent = ticket_data.get("sentiment", "Neutral")
+    conf = ticket_data.get("confidence") or ticket_data.get("overall_confidence", 0.0)
+    status = ticket_data.get("ticket_status") or ticket_data.get("status", "Open")
+
+    cursor.execute("""
+        INSERT INTO tickets (
+            ticket_id, employee_name, email, title, customer_message, department,
+            category, subcategory, intent, severity, priority, priority_code,
+            sentiment, confidence_category, confidence_subcategory,
+            confidence_priority, confidence_sentiment, confidence,
+            ticket_status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        ticket_id,
+        emp,
+        email,
+        title,
+        msg,
+        dept,
+        cat,
+        subcat,
+        intent,
+        sev,
+        pri,
+        pri_code,
+        sent,
+        ticket_data.get("confidence_category", 0.0),
+        ticket_data.get("confidence_subcategory", 0.0),
+        ticket_data.get("confidence_priority", 0.0),
+        ticket_data.get("confidence_sentiment", 0.0),
+        conf,
+        status,
+        datetime.now().isoformat(),
+    ))
+    conn.commit()
+    conn.close()
+    return ticket_id
+
+
+def get_all_tickets(limit=100):
+    """Retrieve all tickets, most recent first."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM tickets ORDER BY created_at DESC LIMIT ?", (limit,)
+    )
+    tickets = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+    return tickets
+
+
+def get_ticket_by_id(ticket_id):
+    """Retrieve a single ticket by its ticket_id."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def get_ticket_stats():
+    """Get aggregate statistics for the dashboard."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    stats = {}
+
+    # Total tickets
+    cursor.execute("SELECT COUNT(*) FROM tickets")
+    stats["total_tickets"] = cursor.fetchone()[0]
+
+    # Category distribution
+    cursor.execute(
+        "SELECT category, COUNT(*) as count FROM tickets GROUP BY category ORDER BY count DESC"
+    )
+    stats["category_distribution"] = {row["category"]: row["count"] for row in cursor.fetchall()}
+
+    # Priority distribution
+    cursor.execute(
+        "SELECT priority, COUNT(*) as count FROM tickets GROUP BY priority ORDER BY count DESC"
+    )
+    stats["priority_distribution"] = {row["priority"]: row["count"] for row in cursor.fetchall()}
+
+    # Priority code distribution (P1-P4)
+    cursor.execute(
+        "SELECT priority_code, COUNT(*) as count FROM tickets GROUP BY priority_code ORDER BY priority_code"
+    )
+    stats["priority_code_distribution"] = {row["priority_code"]: row["count"] for row in cursor.fetchall()}
+
+    # Sentiment distribution
+    cursor.execute(
+        "SELECT sentiment, COUNT(*) as count FROM tickets GROUP BY sentiment ORDER BY count DESC"
+    )
+    stats["sentiment_distribution"] = {row["sentiment"]: row["count"] for row in cursor.fetchall()}
+
+    # Total users registered
+    cursor.execute("SELECT COUNT(*) FROM users")
+    stats["total_users"] = cursor.fetchone()[0]
+
+    # Recent tickets
+    cursor.execute("SELECT * FROM tickets ORDER BY created_at DESC LIMIT 5")
+    stats["recent_tickets"] = [dict(row) for row in cursor.fetchall()]
+
+    conn.close()
+    return stats
+
+
+if __name__ == "__main__":
+    init_db()
+    print(f"Database initialized at: {DB_PATH}")

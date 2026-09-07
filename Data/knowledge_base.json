@@ -1,0 +1,62 @@
+[
+  {
+    "id": "KB001",
+    "title": "VPN Troubleshooting Guide",
+    "category": "Network Connectivity",
+    "content": "Step-by-step instructions for resolving VPN connection issues.\n1. Verify that the user has an active internet connection.\n2. Check VPN client configuration and VPN server address.\n3. Verify authentication settings and ensure MFA tokens are in sync.\n4. Clear cached credentials if authentication fails.\n5. Restart the VPN service and reconnect.\n6. If the problem persists, test from another network to isolate whether the corporate network is causing the failure."
+  },
+  {
+    "id": "KB002",
+    "title": "Network Firewall Configuration",
+    "category": "IT Policies",
+    "content": "Corporate firewalls must allow VPN traffic.\n1. Verify that corporate network firewall settings allow VPN traffic on ports 500 and 4500 for IPsec-based connections.\n2. Ensure UDP port 1194 or TCP port 443 is open for SSL VPN traffic.\n3. Check if intermediate corporate proxies are blocking outbound UDP packets.\n4. Ensure split-tunneling policies conform to security compliance standards."
+  },
+  {
+    "id": "KB003",
+    "title": "VPN Authentication Problems",
+    "category": "Authentication",
+    "content": "If VPN authentication fails, perform the following validation checks:\n1. Verify the employee username and domain prefix formatting.\n2. Confirm corporate password has not expired in Active Directory or Okta SSO.\n3. Verify Multi-Factor Authentication (MFA) push notification or authenticator app code.\n4. Clear cached Windows or macOS keychain credentials for the VPN profile.\n5. Request IT service desk password sync if account status is marked as pending."
+  },
+  {
+    "id": "KB004",
+    "title": "Password Reset & Account Unlock Procedure",
+    "category": "Account & Security",
+    "content": "Standard operating procedure for locked user accounts and forgotten passwords.\n1. Navigate to the enterprise Self-Service Password Reset (SSPR) portal.\n2. Complete secondary identity verification via SMS OTP or registered authentication app.\n3. Ensure new password satisfies complexity rules (min 12 characters, uppercase, numbers, symbols).\n4. If the account is locked due to repeated invalid attempts, wait 15 minutes or request an IT administrator unlock.\n5. Update stored credentials across mobile email and synced workspace clients."
+  },
+  {
+    "id": "KB005",
+    "title": "Software Installation & Application Deployment Guide",
+    "category": "Software",
+    "content": "Guidelines for enterprise software requests and installation failures.\n1. Verify if the requested application is available through Company Software Portal or Intune.\n2. Confirm administrative approval has been granted for licensed commercial tools.\n3. Run the installer with elevated administrative rights when prompted.\n4. Check local disk storage availability (minimum 10 GB free space required).\n5. Disable conflicting antivirus scans temporarily during the installation process."
+  },
+  {
+    "id": "KB006",
+    "title": "Hardware Peripheral & Display Troubleshooting",
+    "category": "Hardware",
+    "content": "Troubleshooting physical hardware, monitors, keyboards, and docking stations.\n1. Disconnect and firmly reconnect all USB, HDMI, and DisplayPort cables.\n2. Test peripheral devices directly on alternate laptop USB ports without the docking hub.\n3. Verify power indicator LEDs on docking station and external display monitors.\n4. Update Thunderbolt and display graphics drivers via System Update utility.\n5. Perform a hard restart of the docking station by disconnecting power for 30 seconds."
+  },
+  {
+    "id": "KB007",
+    "title": "Payment Verification & Duplicate Charge Procedure",
+    "category": "Payment",
+    "content": "Resolution procedure for billing anomalies, double charges, and failed transactions.\n1. Verify payment gateway transaction logs and compare transaction IDs with customer order ID.\n2. If duplicate charges appear on bank statement, confirm if one entry is an authorization hold.\n3. Temporary authorization holds typically release automatically within 3 to 5 business days.\n4. If settled duplicate deduction is confirmed, initiate payment recovery or credit refund protocol.\n5. Issue formal payment transaction reference number to customer for banking inquiries."
+  },
+  {
+    "id": "KB008",
+    "title": "Order Cancellation & Fulfillment Policy",
+    "category": "Order",
+    "content": "Policy and steps for processing customer order cancellations and delivery status.\n1. Query the warehouse fulfillment database using the customer Order ID.\n2. Orders in 'Processing' status prior to dispatch can be canceled with full automatic refund.\n3. If order has already reached 'Dispatched' or 'In-Transit' state, advise return-upon-delivery workflow.\n4. Provide active carrier tracking link and estimated dispatch window.\n5. Escalate missing item or package discrepancy claims to the Logistics fulfillment team."
+  },
+  {
+    "id": "KB009",
+    "title": "Refund Processing & Partial Refund Guidelines",
+    "category": "Refund",
+    "content": "Standard procedure for handling refund inquiries, status tracking, and discrepancies.\n1. Check the approved refund record in merchant portal against return receipt date.\n2. Standard refund settlement requires 5 to 7 business days depending on customer banking institution.\n3. For partial refund inquiries, inspect return inspection notes for restocking deductions or multiple item shipments.\n4. Provide official refund transaction ARN (Acquirer Reference Number) for customer bank tracking.\n5. If refund settlement exceeds 10 business days, file payment merchant dispute escalation."
+  },
+  {
+    "id": "KB010",
+    "title": "Application Crash & Performance Latency Troubleshooting",
+    "category": "Technical",
+    "content": "Diagnostic protocol for slow application performance, freezes, and sudden crashes.\n1. Collect crash logs and specific error code messages from Windows Event Viewer or browser console.\n2. Clear application local cache, temporary files, and restart the software.\n3. Ensure client machine meets recommended memory (RAM) and CPU utilization thresholds.\n4. Verify that background software updates or enterprise backup syncs are not throttling resources.\n5. If crash repeats on launch, perform a clean reinstall or apply latest hotfix patch."
+  }
+]

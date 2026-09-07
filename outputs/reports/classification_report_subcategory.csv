@@ -1,0 +1,33 @@
+,precision,recall,f1-score,support
+account_locked,1.0,1.0,1.0,1.0
+app_crash,1.0,1.0,1.0,1.0
+business_hours,1.0,1.0,1.0,1.0
+contact_support,1.0,1.0,1.0,2.0
+delivery_address,1.0,1.0,1.0,1.0
+email_change,1.0,1.0,1.0,2.0
+feature_not_working,1.0,1.0,1.0,1.0
+feedback,1.0,1.0,1.0,1.0
+login_error,1.0,1.0,1.0,1.0
+missing_item,1.0,1.0,1.0,1.0
+order_cancellation,1.0,1.0,1.0,1.0
+order_not_received,1.0,1.0,1.0,2.0
+partial_refund,1.0,1.0,1.0,1.0
+password_reset,1.0,1.0,1.0,1.0
+product_availability,1.0,1.0,1.0,1.0
+product_defect,1.0,1.0,1.0,2.0
+product_warranty,1.0,1.0,1.0,1.0
+profile_update,1.0,1.0,1.0,2.0
+refund_pending,1.0,1.0,1.0,1.0
+refund_rejected,1.0,1.0,1.0,1.0
+subscription_activation,1.0,1.0,1.0,1.0
+subscription_cancel,0.5,1.0,0.6666666666666666,1.0
+subscription_charge,1.0,1.0,1.0,1.0
+subscription_plan_change,0.0,0.0,0.0,1.0
+subscription_renewal,1.0,1.0,1.0,1.0
+suspicious_login,1.0,1.0,1.0,1.0
+two_factor_issue,1.0,1.0,1.0,2.0
+unauthorized_transaction,1.0,1.0,1.0,3.0
+wrong_address_delivery,1.0,1.0,1.0,2.0
+accuracy,0.9736842105263158,0.9736842105263158,0.9736842105263158,0.9736842105263158
+macro avg,0.9482758620689655,0.9655172413793104,0.9540229885057471,38.0
+weighted avg,0.9605263157894737,0.9736842105263158,0.9649122807017543,38.0
