@@ -330,13 +330,19 @@ def save_ticket(ticket_data):
     return ticket_id
 
 
-def get_all_tickets(limit=100, current_user_name=None, current_dept=None):
-    """Retrieve all tickets, most recent first, attributing operator context if provided."""
+def get_all_tickets(limit=100, current_user_name=None, current_dept=None, user_email=None):
+    """Retrieve tickets, most recent first, filtered to user if provided."""
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT * FROM tickets ORDER BY created_at DESC LIMIT ?", (limit,)
-    )
+    if user_email:
+        cursor.execute(
+            "SELECT * FROM tickets WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC LIMIT ?",
+            (user_email.strip(), limit)
+        )
+    else:
+        cursor.execute(
+            "SELECT * FROM tickets ORDER BY created_at DESC LIMIT ?", (limit,)
+        )
     tickets = [dict(row) for row in cursor.fetchall()]
     conn.close()
 
@@ -359,37 +365,44 @@ def get_ticket_by_id(ticket_id):
     return dict(row) if row else None
 
 
-def get_ticket_stats():
-    """Get aggregate statistics for the dashboard."""
+def get_ticket_stats(user_email=None):
+    """Get aggregate statistics for the dashboard filtered to user if provided."""
     conn = get_connection()
     cursor = conn.cursor()
     stats = {}
 
+    where_clause = " WHERE LOWER(email) = LOWER(?) " if user_email else ""
+    params = (user_email.strip(),) if user_email else ()
+
     # Total tickets
-    cursor.execute("SELECT COUNT(*) FROM tickets")
+    cursor.execute(f"SELECT COUNT(*) FROM tickets{where_clause}", params)
     stats["total_tickets"] = cursor.fetchone()[0]
 
     # Category distribution
     cursor.execute(
-        "SELECT category, COUNT(*) as count FROM tickets GROUP BY category ORDER BY count DESC"
+        f"SELECT category, COUNT(*) as count FROM tickets{where_clause} GROUP BY category ORDER BY count DESC",
+        params
     )
     stats["category_distribution"] = {row["category"]: row["count"] for row in cursor.fetchall()}
 
     # Priority distribution
     cursor.execute(
-        "SELECT priority, COUNT(*) as count FROM tickets GROUP BY priority ORDER BY count DESC"
+        f"SELECT priority, COUNT(*) as count FROM tickets{where_clause} GROUP BY priority ORDER BY count DESC",
+        params
     )
     stats["priority_distribution"] = {row["priority"]: row["count"] for row in cursor.fetchall()}
 
     # Priority code distribution (P1-P4)
     cursor.execute(
-        "SELECT priority_code, COUNT(*) as count FROM tickets GROUP BY priority_code ORDER BY priority_code"
+        f"SELECT priority_code, COUNT(*) as count FROM tickets{where_clause} GROUP BY priority_code ORDER BY priority_code",
+        params
     )
     stats["priority_code_distribution"] = {row["priority_code"]: row["count"] for row in cursor.fetchall()}
 
     # Sentiment distribution
     cursor.execute(
-        "SELECT sentiment, COUNT(*) as count FROM tickets GROUP BY sentiment ORDER BY count DESC"
+        f"SELECT sentiment, COUNT(*) as count FROM tickets{where_clause} GROUP BY sentiment ORDER BY count DESC",
+        params
     )
     stats["sentiment_distribution"] = {row["sentiment"]: row["count"] for row in cursor.fetchall()}
 
@@ -398,7 +411,7 @@ def get_ticket_stats():
     stats["total_users"] = cursor.fetchone()[0]
 
     # Recent tickets
-    cursor.execute("SELECT * FROM tickets ORDER BY created_at DESC LIMIT 5")
+    cursor.execute(f"SELECT * FROM tickets{where_clause} ORDER BY created_at DESC LIMIT 5", params)
     stats["recent_tickets"] = [dict(row) for row in cursor.fetchall()]
 
     conn.close()

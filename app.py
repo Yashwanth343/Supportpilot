@@ -166,8 +166,8 @@ def index():
     user_email = session.get("user_email", "admin@supportpilot.ai")
     user_department = session.get("user_department", "IT Support")
 
-    tickets = get_all_tickets(limit=50, current_user_name=user_name, current_dept=user_department)
-    stats = get_ticket_stats()
+    tickets = get_all_tickets(limit=50, current_user_name=user_name, current_dept=user_department, user_email=user_email)
+    stats = get_ticket_stats(user_email=user_email)
     model_info = classifier.get_model_info()
     rag_metrics = rag_pipeline.get_metrics()
 
@@ -332,17 +332,19 @@ def ticket_endpoint():
 
 @app.route("/api/tickets")
 def api_tickets():
-    """Return all tickets as JSON."""
+    """Return user's tickets as JSON."""
     user_name = session.get("user_name")
+    user_email = session.get("user_email")
     user_dept = session.get("user_department")
-    tickets = get_all_tickets(limit=100, current_user_name=user_name, current_dept=user_dept)
+    tickets = get_all_tickets(limit=100, current_user_name=user_name, current_dept=user_dept, user_email=user_email)
     return jsonify(tickets)
 
 
 @app.route("/api/stats")
 def api_stats():
-    """Return dashboard statistics."""
-    stats = get_ticket_stats()
+    """Return dashboard statistics for logged-in user."""
+    user_email = session.get("user_email")
+    stats = get_ticket_stats(user_email=user_email)
     return jsonify(stats)
 
 
