@@ -27,8 +27,12 @@ TOP_K_DOCUMENTS = 3        # Default number of documents to retrieve (Slide 18, 
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 EMBEDDING_MODEL = EMBEDDING_MODEL_NAME
 
-# Authentication & Session
+# Authentication, Session & JWT Settings (PDF Step 4)
 SECRET_KEY = os.environ.get("SECRET_KEY", "supportpilot-milestone2-secret-token-key-2026")
+JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "supportpilot-jwt-super-secret-key-2026-auth")
+from datetime import timedelta
+JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
+JWT_TOKEN_LOCATION = ["headers"]
 DEFAULT_USERNAME = "admin@supportpilot.ai"
 DEFAULT_PASSWORD = "admin123"
 

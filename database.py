@@ -169,32 +169,66 @@ def seed_tickets_from_json():
 # USER REGISTRATION & AUTHENTICATION
 # ─────────────────────────────────────────────
 
-def create_user(name: str, email: str, department: str, password: str):
+# ─────────────────────────────────────────────
+# USER AUTHENTICATION & BCRYPT SECURITY (PDF Steps 5, 6, 7)
+# ─────────────────────────────────────────────
+
+import bcrypt
+
+def hash_password(password: str) -> str:
+    """Generate bcrypt password hash matching PDF Step 6."""
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+
+def verify_password(stored_hash: str, password: str) -> bool:
+    """Verify password using bcrypt with fallback for werkzeug/demo hashes."""
+    if not stored_hash or not password:
+        return False
+    try:
+        if stored_hash.startswith("$2b$") or stored_hash.startswith("$2a$") or stored_hash.startswith("$2y$"):
+            return bcrypt.checkpw(password.encode('utf-8'), stored_hash.encode('utf-8'))
+    except Exception:
+        pass
+    try:
+        if check_password_hash(stored_hash, password):
+            return True
+    except Exception:
+        pass
+    return stored_hash == password
+
+
+def create_user(name: str, email: str = None, department: str = "IT Support", password: str = ""):
     """
-    Register a new user account.
+    Register a new user account (Supports JSON username & Web email formats).
     Returns (success: bool, result_or_message)
     """
-    email_clean = email.strip().lower()
-    name_clean = name.strip() or "Employee"
-    dept_clean = department.strip() or "General"
+    clean_name = (name or "").strip()
+    clean_email = (email or "").strip().lower()
+    dept_clean = (department or "IT Support").strip()
 
-    if not email_clean or "@" not in email_clean:
-        return False, "Please provide a valid email address."
+    # If only username provided (e.g., PDF Step 10: {"username": "saranya", "password": "..."})
+    if not clean_email and clean_name:
+        clean_email = clean_name.lower() if "@" in clean_name else f"{clean_name.lower()}@supportpilot.ai"
+    if not clean_name and clean_email:
+        clean_name = clean_email.split("@")[0].capitalize()
+
+    if not clean_name and not clean_email:
+        return False, "Username or email is required."
     if len(password) < 4:
         return False, "Password must be at least 4 characters long."
 
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id FROM users WHERE email = ?", (email_clean,))
+    cursor.execute("SELECT id FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?", (clean_email, clean_name.lower()))
     if cursor.fetchone():
         conn.close()
-        return False, f"An account with email '{email_clean}' already exists. Please sign in."
+        return False, f"Username/email '{clean_name or clean_email}' already exists."
 
-    pwd_hash = generate_password_hash(password)
+    pwd_hash = hash_password(password)
     cursor.execute("""
         INSERT INTO users (name, email, department, password_hash, created_at)
         VALUES (?, ?, ?, ?, ?)
-    """, (name_clean, email_clean, dept_clean, pwd_hash, datetime.now().isoformat()))
+    """, (clean_name, clean_email, dept_clean, pwd_hash, datetime.now().isoformat()))
     conn.commit()
 
     user_id = cursor.lastrowid
@@ -206,13 +240,19 @@ def create_user(name: str, email: str, department: str, password: str):
 
 def authenticate_user(email_or_username: str, password: str):
     """
-    Authenticate user by email or name.
+    Authenticate user by email or username using Bcrypt (PDF Step 7).
     Returns user dict if valid, else None.
     """
+    if not email_or_username or not password:
+        return None
+
     clean_val = email_or_username.strip().lower()
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ? OR name = ?", (clean_val, email_or_username.strip()))
+    cursor.execute(
+        "SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
+        (clean_val, clean_val)
+    )
     row = cursor.fetchone()
     conn.close()
 
@@ -228,7 +268,7 @@ def authenticate_user(email_or_username: str, password: str):
         return None
 
     user = dict(row)
-    if check_password_hash(user["password_hash"], password) or user["password_hash"] == password:
+    if verify_password(user["password_hash"], password):
         return {
             "id": user["id"],
             "name": user["name"],
@@ -250,12 +290,40 @@ def authenticate_user(email_or_username: str, password: str):
 
 def get_user_by_email(email: str):
     """Retrieve user record by email."""
+    if not email:
+        return None
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, name, email, department, created_at FROM users WHERE email = ?", (email.strip().lower(),))
+    cursor.execute("SELECT id, name, email, department, created_at FROM users WHERE LOWER(email) = ?", (email.strip().lower(),))
     row = cursor.fetchone()
     conn.close()
     return dict(row) if row else None
+
+
+def get_user_by_identity(identity: str):
+    """Retrieve user record by email or username (for JWT get_jwt_identity())."""
+    if not identity:
+        return None
+    clean_val = identity.strip().lower()
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT id, name, email, department, created_at FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
+        (clean_val, clean_val)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if row:
+        return dict(row)
+
+    if clean_val in ("admin@supportpilot.ai", "admin"):
+        return {
+            "id": 1,
+            "name": "Admin User",
+            "email": "admin@supportpilot.ai",
+            "department": "IT Support"
+        }
+    return None
 
 
 # ─────────────────────────────────────────────

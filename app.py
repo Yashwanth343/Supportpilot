@@ -21,6 +21,12 @@ Milestone 2: Enterprise Knowledge Retrieval, 4-Stage RAG Pipeline & Resolution G
 """
 
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from flask_bcrypt import Bcrypt
+from flask_jwt_extended import (
+    JWTManager, create_access_token,
+    jwt_required, get_jwt_identity,
+    verify_jwt_in_request
+)
 from classifier import TicketClassifier
 from database import (
     init_db,
@@ -29,7 +35,8 @@ from database import (
     get_ticket_stats,
     create_user,
     authenticate_user,
-    get_user_by_email
+    get_user_by_email,
+    get_user_by_identity
 )
 from rag.pipeline import RAGPipeline
 import config
@@ -39,6 +46,14 @@ app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=14)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+
+# JWT & Bcrypt Configuration (PDF Steps 1, 3, 4)
+app.config["JWT_SECRET_KEY"] = config.JWT_SECRET_KEY
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = config.JWT_ACCESS_TOKEN_EXPIRES
+app.config["JWT_TOKEN_LOCATION"] = config.JWT_TOKEN_LOCATION
+
+bcrypt = Bcrypt(app)
+jwt = JWTManager(app)
 
 # Initialize Database
 init_db()
@@ -54,13 +69,45 @@ print("✅ SupportPilot Platform initialized successfully!\n")
 
 
 # ─────────────────────────────────────────────
-# AUTHENTICATION DECORATOR & ROUTES
+# AUTHENTICATION HELPERS & JWT PROTECTED ROUTES
 # ─────────────────────────────────────────────
+
+def get_authenticated_user():
+    """
+    Resolve authenticated user across JWT Bearer tokens and session cookies.
+    Returns user dict or None.
+    """
+    try:
+        verify_jwt_in_request(optional=True)
+        jwt_identity = get_jwt_identity()
+        if jwt_identity:
+            user = get_user_by_identity(jwt_identity)
+            if user:
+                return user
+            return {
+                "id": None,
+                "name": jwt_identity,
+                "email": jwt_identity if "@" in jwt_identity else f"{jwt_identity}@supportpilot.ai",
+                "department": "IT Support"
+            }
+    except Exception:
+        pass
+
+    if "user" in session:
+        return {
+            "id": session.get("user_id"),
+            "name": session.get("user_name", "Admin User"),
+            "email": session.get("user_email", session.get("user")),
+            "department": session.get("user_department", "IT Support")
+        }
+    return None
+
 
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if "user" not in session:
+        user = get_authenticated_user()
+        if not user:
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return decorated_function
@@ -68,9 +115,40 @@ def login_required(f):
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    """Login page featuring registration tab and uploaded AI Robot illustration."""
+    """
+    Login Endpoint (PDF Steps 7 & 11).
+    Generates JWT Access Token. Supports both JSON API and Web Form POST.
+    """
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        data = request.get_json(silent=True)
+        is_json_request = bool(data) or request.is_json or (request.content_type and "application/json" in request.content_type)
+
+        if is_json_request and data:
+            username = (data.get("username") or data.get("email") or "").strip()
+            password = (data.get("password") or "").strip()
+
+            if not username or not password:
+                return jsonify({"error": "Username and password are required"}), 400
+
+            user = authenticate_user(username, password)
+            if user:
+                token_identity = username if "@" not in username and user.get("name") else user["email"]
+                token = create_access_token(identity=token_identity)
+                return jsonify({
+                    "token": token,
+                    "message": "Login successful",
+                    "user": {
+                        "id": user.get("id"),
+                        "username": user.get("name"),
+                        "email": user.get("email"),
+                        "department": user.get("department")
+                    }
+                }), 200
+            else:
+                return jsonify({"error": "Invalid credentials"}), 401
+
+        # Web Form POST
+        username = (request.form.get("username") or request.form.get("email") or "").strip()
         password = request.form.get("password", "").strip()
 
         user = authenticate_user(username, password)
@@ -80,6 +158,8 @@ def login():
             session["user_name"] = user["name"]
             session["user_email"] = user["email"]
             session["user_department"] = user["department"]
+            token = create_access_token(identity=user["email"])
+            session["jwt_token"] = token
             return redirect(url_for("loading"))
         else:
             return render_template(
@@ -97,8 +177,48 @@ def login():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
-    """Register new user account and automatically establish authenticated session."""
+    """
+    User Registration Endpoint (PDF Steps 6 & 10).
+    Supports both JSON API (Postman/cURL) and Web Form POST.
+    """
     if request.method == "POST":
+        data = request.get_json(silent=True)
+        is_json_request = bool(data) or request.is_json or (request.content_type and "application/json" in request.content_type)
+
+        if is_json_request and data:
+            username = (data.get("username") or data.get("name") or "").strip()
+            email = (data.get("email") or "").strip()
+            password = (data.get("password") or "").strip()
+            department = (data.get("department") or "IT Support").strip()
+
+            if not username and not email:
+                return jsonify({"error": "Username and password are required"}), 400
+            if not password:
+                return jsonify({"error": "Username and password are required"}), 400
+
+            success, result = create_user(
+                name=username or email,
+                email=email or (username if "@" in username else None),
+                department=department,
+                password=password
+            )
+            if success:
+                token_identity = username if username else result["email"]
+                token = create_access_token(identity=token_identity)
+                return jsonify({
+                    "message": "User registered successfully",
+                    "token": token,
+                    "user": {
+                        "id": result["id"],
+                        "username": result["name"],
+                        "email": result["email"],
+                        "department": result["department"]
+                    }
+                }), 201
+            else:
+                return jsonify({"error": result}), 409
+
+        # Web Form POST
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         department = request.form.get("department", "IT Support").strip()
@@ -112,14 +232,15 @@ def register():
                 active_tab="register"
             )
 
-        success, result = create_user(name, email, department, password)
+        success, result = create_user(name=name, email=email, department=department, password=password)
         if success:
-            # Automatically establish authenticated session for the newly registered user
             session.permanent = True
             session["user"] = result["email"]
             session["user_name"] = result["name"]
             session["user_email"] = result["email"]
             session["user_department"] = result["department"]
+            token = create_access_token(identity=result["email"])
+            session["jwt_token"] = token
             return redirect(url_for("loading"))
         else:
             return render_template(
@@ -131,18 +252,37 @@ def register():
     return render_template("login.html", active_tab="register")
 
 
+@app.route("/profile", methods=["GET"])
+@jwt_required()
+def profile():
+    """
+    Protected Route (PDF Steps 8 & 12).
+    Requires Authorization: Bearer <token>.
+    Returns {"logged_in_as": "<identity>"}.
+    """
+    current_user = get_jwt_identity()
+    user_info = get_user_by_identity(current_user)
+    return jsonify({
+        "logged_in_as": current_user,
+        "user": user_info
+    }), 200
+
+
 @app.route("/loading")
 @login_required
 def loading():
     """System initialization & milestone verification loading page before dashboard."""
-    user_name = session.get("user_name", "Admin User")
-    user_email = session.get("user_email", "admin@supportpilot.ai")
-    user_department = session.get("user_department", "IT Support")
+    user = get_authenticated_user()
+    user_name = user["name"] if user else session.get("user_name", "Admin User")
+    user_email = user["email"] if user else session.get("user_email", "admin@supportpilot.ai")
+    user_department = user["department"] if user else session.get("user_department", "IT Support")
+    jwt_token = session.get("jwt_token") or create_access_token(identity=user_email)
     return render_template(
         "loading.html",
         user_name=user_name,
         user_email=user_email,
-        user_department=user_department
+        user_department=user_department,
+        jwt_token=jwt_token
     )
 
 
@@ -161,10 +301,12 @@ def logout():
 @login_required
 def index():
     """SupportPilot Unified Portal: Milestone 1 Intake + Milestone 2 RAG."""
-    # Logged-in user information to prefill intake form & profile
-    user_name = session.get("user_name", "Admin User")
-    user_email = session.get("user_email", "admin@supportpilot.ai")
-    user_department = session.get("user_department", "IT Support")
+    user = get_authenticated_user()
+    user_name = user["name"] if user else session.get("user_name", "Admin User")
+    user_email = user["email"] if user else session.get("user_email", "admin@supportpilot.ai")
+    user_department = user["department"] if user else session.get("user_department", "IT Support")
+
+    jwt_token = session.get("jwt_token") or create_access_token(identity=user_email)
 
     tickets = get_all_tickets(limit=50, current_user_name=user_name, current_dept=user_department, user_email=user_email)
     stats = get_ticket_stats(user_email=user_email)
@@ -180,7 +322,8 @@ def index():
         user_name=user_name,
         user_email=user_email,
         user_department=user_department,
-        user=session.get("user", user_email)
+        user=session.get("user", user_email),
+        jwt_token=jwt_token
     )
 
 
@@ -243,10 +386,11 @@ def classify_ticket():
 
     result = classifier.classify(message)
 
-    # Reflect credentials from session if not explicitly provided
-    employee_name = data.get("employee_name") or session.get("user_name", "Employee")
-    email = data.get("email") or session.get("user_email", "user@company.com")
-    department = data.get("department") or session.get("user_department", "General")
+    # Reflect credentials from JWT Bearer token or session
+    user = get_authenticated_user()
+    employee_name = data.get("employee_name") or (user["name"] if user else session.get("user_name", "Employee"))
+    email = data.get("email") or (user["email"] if user else session.get("user_email", "user@company.com"))
+    department = data.get("department") or (user["department"] if user else session.get("user_department", "General"))
     title = data.get("title") or message[:50]
 
     ticket_data = {
@@ -290,9 +434,10 @@ def ticket_endpoint():
 
     result = classifier.classify(message)
 
-    employee_name = data.get("employee") or data.get("employee_name") or session.get("user_name", "Arun")
-    email = data.get("email") or session.get("user_email", "employee@company.com")
-    department = data.get("department") or session.get("user_department", "IT")
+    user = get_authenticated_user()
+    employee_name = data.get("employee") or data.get("employee_name") or (user["name"] if user else session.get("user_name", "Arun"))
+    email = data.get("email") or (user["email"] if user else session.get("user_email", "employee@company.com"))
+    department = data.get("department") or (user["department"] if user else session.get("user_department", "IT"))
 
     ticket_data = {
         "employee_name": employee_name,
@@ -332,18 +477,20 @@ def ticket_endpoint():
 
 @app.route("/api/tickets")
 def api_tickets():
-    """Return user's tickets as JSON."""
-    user_name = session.get("user_name")
-    user_email = session.get("user_email")
-    user_dept = session.get("user_department")
+    """Return user's tickets as JSON (Supports JWT Bearer token or session)."""
+    user = get_authenticated_user()
+    user_name = user["name"] if user else session.get("user_name")
+    user_email = user["email"] if user else session.get("user_email")
+    user_dept = user["department"] if user else session.get("user_department")
     tickets = get_all_tickets(limit=100, current_user_name=user_name, current_dept=user_dept, user_email=user_email)
     return jsonify(tickets)
 
 
 @app.route("/api/stats")
 def api_stats():
-    """Return dashboard statistics for logged-in user."""
-    user_email = session.get("user_email")
+    """Return dashboard statistics for logged-in user (Supports JWT Bearer token or session)."""
+    user = get_authenticated_user()
+    user_email = user["email"] if user else session.get("user_email")
     stats = get_ticket_stats(user_email=user_email)
     return jsonify(stats)
 

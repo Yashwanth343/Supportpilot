@@ -531,6 +531,16 @@
             <h1 class="header-title" id="pageMainTitle">Support Operations Dashboard</h1>
             <div class="header-subtitle" id="pageMainSubtitle">Unified operations cockpit for ticket classification, semantic retrieval, and RAG resolutions</div>
         </div>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1.5 fw-semibold shadow-sm px-3 py-1.5" data-bs-toggle="modal" data-bs-target="#jwtTokenModal" title="View & Copy JWT Bearer Token">
+                <i class="bi bi-shield-lock-fill text-warning"></i>
+                <span>JWT Token</span>
+            </button>
+            <a href="/profile" target="_blank" class="btn btn-light btn-sm border text-secondary d-none d-md-flex align-items-center gap-1.5 px-2.5 py-1.5" title="Test /profile API endpoint directly">
+                <i class="bi bi-person-badge"></i>
+                <span>/profile API</span>
+            </a>
+        </div>
     </header>
 
     <!-- ══════════════════════════════════════════════════════ -->
@@ -1385,8 +1395,81 @@
     </div>
 </main>
 
+<!-- JWT Bearer Token Modal -->
+<div class="modal fade" id="jwtTokenModal" tabindex="-1" aria-labelledby="jwtTokenModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header border-bottom-0 pb-0">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="p-2 rounded-3 bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-shield-lock-fill fs-5"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="jwtTokenModalLabel">Active JWT Bearer Token</h5>
+                        <p class="text-muted small mb-0">Standard RFC 7519 JSON Web Token (Flask-JWT-Extended)</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body py-3">
+                <p class="small text-muted mb-2">
+                    This token is generated using <strong>Flask-JWT-Extended</strong> and <strong>flask-bcrypt</strong> upon authentication. Use it in the <code>Authorization: Bearer &lt;token&gt;</code> header to access protected endpoints like <code>/profile</code>, <code>/api/tickets</code>, and <code>/api/stats</code>.
+                </p>
+                <div class="bg-light p-2 rounded-3 border mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-bold text-secondary">Bearer Token</span>
+                        <button class="btn btn-sm btn-link p-0 text-primary fw-bold text-decoration-none" onclick="copyJwtToken()">
+                            <i class="bi bi-clipboard me-1"></i>Copy
+                        </button>
+                    </div>
+                    <textarea id="jwtTokenDisplay" class="form-control form-control-sm font-monospace" rows="3" readonly style="font-size: 0.78rem; resize: none; background: #ffffff;">{{ jwt_token }}</textarea>
+                </div>
+                <div class="small">
+                    <strong class="d-block mb-1 text-dark">cURL Example (Protected /profile):</strong>
+                    <pre class="bg-dark text-light p-2 rounded small mb-0" style="font-size: 0.74rem; overflow-x: auto;"><code>curl -H "Authorization: Bearer {{ jwt_token }}" http://127.0.0.1:5000/profile</code></pre>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyJwtToken()">
+                    <i class="bi bi-clipboard-check me-1"></i> Copy Token
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    // Active JWT Authentication Setup
+    const JWT_TOKEN = "{{ jwt_token }}";
+    if (JWT_TOKEN) {
+        localStorage.setItem('jwt_token', JWT_TOKEN);
+    }
+
+    function authHeaders(extraHeaders = {}) {
+        const token = localStorage.getItem('jwt_token') || "{{ jwt_token }}";
+        const headers = { ...extraHeaders };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        return headers;
+    }
+
+    function copyJwtToken() {
+        const token = localStorage.getItem('jwt_token') || "{{ jwt_token }}";
+        navigator.clipboard.writeText(token).then(() => {
+            alert("JWT Bearer Token copied to clipboard!");
+        }).catch(() => {
+            const el = document.getElementById('jwtTokenDisplay');
+            if (el) {
+                el.select();
+                document.execCommand('copy');
+                alert("JWT Bearer Token copied!");
+            }
+        });
+    }
+
     // Module Navigation Switcher
     function switchView(viewName) {
         // Hide all views
@@ -1616,7 +1699,7 @@
         try {
             const res = await fetch('/classify', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify(payload)
             });
 
@@ -1840,7 +1923,7 @@
             // Initiate API call and staged animation in parallel
             const fetchPromise = fetch('/api/rag/resolve', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                     id: currentTicket.id,
                     title: currentTicket.title,
@@ -1957,7 +2040,7 @@
         const grid = document.getElementById('kbArticlesGrid');
         if (allKBDocuments.length > 0) return;
         try {
-            const res = await fetch('/api/rag/kb');
+            const res = await fetch('/api/rag/kb', { headers: authHeaders() });
             allKBDocuments = await res.json();
             renderKBGrid(allKBDocuments);
         } catch (e) {
@@ -1998,7 +2081,7 @@
     // Refresh Ingested Tickets
     async function refreshTickets() {
         try {
-            const res = await fetch('/api/tickets');
+            const res = await fetch('/api/tickets', { headers: authHeaders() });
             const data = await res.json();
             const tbody = document.getElementById('ticketsBody');
             if (data.length === 0) {
@@ -2029,9 +2112,9 @@
     async function loadDashboardData() {
         try {
             const [statsRes, ticketsRes, ragRes] = await Promise.all([
-                fetch('/api/stats'),
-                fetch('/api/tickets'),
-                fetch('/api/rag/metrics')
+                fetch('/api/stats', { headers: authHeaders() }),
+                fetch('/api/tickets', { headers: authHeaders() }),
+                fetch('/api/rag/metrics', { headers: authHeaders() })
             ]);
             const stats = await statsRes.json();
             const tickets = await ticketsRes.json();
