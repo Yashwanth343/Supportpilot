@@ -49,14 +49,9 @@
     <div class="loader"></div>
 
     <script>
-        {% if jwt_token %}
-        try {
-            localStorage.setItem('jwt_token', '{{ jwt_token }}');
-        } catch(e) {}
-        {% endif %}
         setTimeout(function() {
             window.location.href = "/";
-        }, 3000);
+        }, 2000);
     </script>
 </body>
 </html>

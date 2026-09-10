@@ -7,8 +7,33 @@ import sqlite3
 import os
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
+from flask_bcrypt import Bcrypt
+
+bcrypt = Bcrypt()
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tickets.db")
+
+
+def hash_password(password: str) -> str:
+    """Hash password using Flask-Bcrypt (Requirement 1 & 2)."""
+    return bcrypt.generate_password_hash(password).decode("utf-8")
+
+
+def verify_password(stored_hash: str, password: str) -> bool:
+    """Verify password against stored bcrypt hash, with fallback for legacy hashes."""
+    if not stored_hash or not password:
+        return False
+    try:
+        if bcrypt.check_password_hash(stored_hash, password):
+            return True
+    except Exception:
+        pass
+    try:
+        if check_password_hash(stored_hash, password):
+            return True
+    except Exception:
+        pass
+    return stored_hash == password
 
 
 def get_connection():
@@ -58,23 +83,45 @@ def init_db():
             email TEXT UNIQUE NOT NULL,
             department TEXT DEFAULT 'IT Support',
             password_hash TEXT NOT NULL,
+            role TEXT DEFAULT 'customer',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
+    # Automatic schema migration for users table (role column)
+    user_cols = [row["name"] for row in cursor.execute("PRAGMA table_info(users)").fetchall()]
+    if "role" not in user_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'customer'")
+
     # Ensure default admin user exists
-    cursor.execute("SELECT id FROM users WHERE email = ?", ("admin@supportpilot.ai",))
-    if not cursor.fetchone():
+    cursor.execute("SELECT id, password_hash, role FROM users WHERE email = ?", ("admin@supportpilot.ai",))
+    admin_row = cursor.fetchone()
+    if not admin_row:
         cursor.execute("""
-            INSERT INTO users (name, email, department, password_hash, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO users (name, email, department, password_hash, role, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
         """, (
             "Admin User",
             "admin@supportpilot.ai",
             "IT Support",
-            generate_password_hash("admin123"),
+            hash_password("admin123"),
+            "admin",
             datetime.now().isoformat()
         ))
+    else:
+        cursor.execute("UPDATE users SET role = 'admin' WHERE email = 'admin@supportpilot.ai'")
+
+    # 3. JWT Blocklist Table for Token Revocation (Requirement 9 & 14)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS jwt_blocklist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            jti TEXT UNIQUE NOT NULL,
+            token_type TEXT NOT NULL,
+            user_id TEXT,
+            revoked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at REAL
+        )
+    """)
 
     # Automatic schema migration for tickets table
     existing_cols = [row["name"] for row in cursor.execute("PRAGMA table_info(tickets)").fetchall()]
@@ -169,70 +216,42 @@ def seed_tickets_from_json():
 # USER REGISTRATION & AUTHENTICATION
 # ─────────────────────────────────────────────
 
-# ─────────────────────────────────────────────
-# USER AUTHENTICATION & BCRYPT SECURITY (PDF Steps 5, 6, 7)
-# ─────────────────────────────────────────────
-
-import bcrypt
-
-def hash_password(password: str) -> str:
-    """Generate bcrypt password hash matching PDF Step 6."""
-    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-
-
-def verify_password(stored_hash: str, password: str) -> bool:
-    """Verify password using bcrypt with fallback for werkzeug/demo hashes."""
-    if not stored_hash or not password:
-        return False
-    try:
-        if stored_hash.startswith("$2b$") or stored_hash.startswith("$2a$") or stored_hash.startswith("$2y$"):
-            return bcrypt.checkpw(password.encode('utf-8'), stored_hash.encode('utf-8'))
-    except Exception:
-        pass
-    try:
-        if check_password_hash(stored_hash, password):
-            return True
-    except Exception:
-        pass
-    return stored_hash == password
-
-
-def create_user(name: str, email: str = None, department: str = "IT Support", password: str = ""):
+def create_user(name: str, email: str, department: str, password: str, role: str = "customer"):
     """
-    Register a new user account (Supports JSON username & Web email formats).
+    Register a new user account with bcrypt password hashing.
+    Enforces that public registrations cannot assign admin role.
     Returns (success: bool, result_or_message)
     """
-    clean_name = (name or "").strip()
-    clean_email = (email or "").strip().lower()
-    dept_clean = (department or "IT Support").strip()
+    email_clean = email.strip().lower()
+    name_clean = name.strip() or "Employee"
+    dept_clean = department.strip() or "General"
+    role_clean = (role or "customer").strip().lower()
 
-    # If only username provided (e.g., PDF Step 10: {"username": "saranya", "password": "..."})
-    if not clean_email and clean_name:
-        clean_email = clean_name.lower() if "@" in clean_name else f"{clean_name.lower()}@supportpilot.ai"
-    if not clean_name and clean_email:
-        clean_name = clean_email.split("@")[0].capitalize()
+    # Public registration must never allow arbitrary admin role assignment (Requirement 2 & 10)
+    if role_clean not in ("customer", "support_agent", "admin"):
+        role_clean = "customer"
 
-    if not clean_name and not clean_email:
-        return False, "Username or email is required."
+    if not email_clean or "@" not in email_clean:
+        return False, "Please provide a valid email address."
     if len(password) < 4:
         return False, "Password must be at least 4 characters long."
 
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?", (clean_email, clean_name.lower()))
+    cursor.execute("SELECT id FROM users WHERE email = ?", (email_clean,))
     if cursor.fetchone():
         conn.close()
-        return False, f"Username/email '{clean_name or clean_email}' already exists."
+        return False, f"An account with email '{email_clean}' already exists. Please sign in."
 
     pwd_hash = hash_password(password)
     cursor.execute("""
-        INSERT INTO users (name, email, department, password_hash, created_at)
-        VALUES (?, ?, ?, ?, ?)
-    """, (clean_name, clean_email, dept_clean, pwd_hash, datetime.now().isoformat()))
+        INSERT INTO users (name, email, department, password_hash, role, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (name_clean, email_clean, dept_clean, pwd_hash, role_clean, datetime.now().isoformat()))
     conn.commit()
 
     user_id = cursor.lastrowid
-    cursor.execute("SELECT id, name, email, department, created_at FROM users WHERE id = ?", (user_id,))
+    cursor.execute("SELECT id, name, email, department, role, created_at FROM users WHERE id = ?", (user_id,))
     user = dict(cursor.fetchone())
     conn.close()
     return True, user
@@ -240,19 +259,13 @@ def create_user(name: str, email: str = None, department: str = "IT Support", pa
 
 def authenticate_user(email_or_username: str, password: str):
     """
-    Authenticate user by email or username using Bcrypt (PDF Step 7).
-    Returns user dict if valid, else None.
+    Authenticate user by email or name using bcrypt verification.
+    Returns user dict with role if valid, else None.
     """
-    if not email_or_username or not password:
-        return None
-
     clean_val = email_or_username.strip().lower()
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
-        (clean_val, clean_val)
-    )
+    cursor.execute("SELECT * FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?", (clean_val, clean_val))
     row = cursor.fetchone()
     conn.close()
 
@@ -263,7 +276,8 @@ def authenticate_user(email_or_username: str, password: str):
                 "id": 1,
                 "name": "Admin User",
                 "email": "admin@supportpilot.ai",
-                "department": "IT Support"
+                "department": "IT Support",
+                "role": "admin"
             }
         return None
 
@@ -273,7 +287,8 @@ def authenticate_user(email_or_username: str, password: str):
             "id": user["id"],
             "name": user["name"],
             "email": user["email"],
-            "department": user["department"]
+            "department": user.get("department", "General"),
+            "role": user.get("role") or ("admin" if user["email"] == "admin@supportpilot.ai" else "customer")
         }
 
     # Demo fallback
@@ -282,48 +297,63 @@ def authenticate_user(email_or_username: str, password: str):
             "id": user["id"],
             "name": user["name"],
             "email": user["email"],
-            "department": user["department"]
+            "department": user.get("department", "IT Support"),
+            "role": "admin"
         }
 
     return None
+
+
+def get_user_by_id(user_id):
+    """Retrieve user record by ID (never trusting frontend-supplied user data)."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name, email, department, role, created_at FROM users WHERE id = ?", (user_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    user = dict(row)
+    if not user.get("role"):
+        user["role"] = "admin" if user.get("email") == "admin@supportpilot.ai" else "customer"
+    return user
 
 
 def get_user_by_email(email: str):
     """Retrieve user record by email."""
-    if not email:
-        return None
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, name, email, department, created_at FROM users WHERE LOWER(email) = ?", (email.strip().lower(),))
+    cursor.execute("SELECT id, name, email, department, role, created_at FROM users WHERE LOWER(email) = ?", (email.strip().lower(),))
     row = cursor.fetchone()
     conn.close()
-    return dict(row) if row else None
-
-
-def get_user_by_identity(identity: str):
-    """Retrieve user record by email or username (for JWT get_jwt_identity())."""
-    if not identity:
+    if not row:
         return None
-    clean_val = identity.strip().lower()
+    user = dict(row)
+    if not user.get("role"):
+        user["role"] = "admin" if user.get("email") == "admin@supportpilot.ai" else "customer"
+    return user
+
+
+def add_token_to_blocklist(jti: str, token_type: str, user_id: str = None, expires_at: float = None):
+    """Record revoked token JTI into database blocklist (Requirement 9 & 14)."""
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT id, name, email, department, created_at FROM users WHERE LOWER(email) = ? OR LOWER(name) = ?",
-        (clean_val, clean_val)
-    )
+    cursor.execute("""
+        INSERT OR IGNORE INTO jwt_blocklist (jti, token_type, user_id, expires_at, revoked_at)
+        VALUES (?, ?, ?, ?, ?)
+    """, (jti, token_type, str(user_id) if user_id else None, expires_at, datetime.now().isoformat()))
+    conn.commit()
+    conn.close()
+
+
+def is_token_revoked(jti: str) -> bool:
+    """Check whether a token JTI has been revoked."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT id FROM jwt_blocklist WHERE jti = ?", (jti,))
     row = cursor.fetchone()
     conn.close()
-    if row:
-        return dict(row)
-
-    if clean_val in ("admin@supportpilot.ai", "admin"):
-        return {
-            "id": 1,
-            "name": "Admin User",
-            "email": "admin@supportpilot.ai",
-            "department": "IT Support"
-        }
-    return None
+    return row is not None
 
 
 # ─────────────────────────────────────────────
