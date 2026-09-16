@@ -3,7 +3,6 @@ SupportPilot — RAG Stage 3 & 4: Context Augmentation & Resolution Generation
 =============================================================================
 Augments ticket context with retrieved enterprise knowledge and synthesizes
 troubleshooting resolutions with document citations.
-Matches Milestone 2 Slides 21–26, 35–36, 40–41, 47–48, 50 specification.
 """
 
 from typing import List, Dict, Any
