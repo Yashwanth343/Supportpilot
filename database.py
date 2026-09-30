@@ -463,6 +463,24 @@ def get_ticket_by_id(ticket_id):
     return dict(row) if row else None
 
 
+def update_ticket_status(ticket_id, status, confidence=None):
+    """Update ticket status and confidence in the database."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    if confidence is not None:
+        cursor.execute(
+            "UPDATE tickets SET ticket_status = ?, confidence = ? WHERE ticket_id = ? OR id = ?",
+            (status, confidence, str(ticket_id), ticket_id)
+        )
+    else:
+        cursor.execute(
+            "UPDATE tickets SET ticket_status = ? WHERE ticket_id = ? OR id = ?",
+            (status, str(ticket_id), ticket_id)
+        )
+    conn.commit()
+    conn.close()
+
+
 def get_ticket_stats(user_email=None):
     """Get aggregate statistics for the dashboard filtered strictly to user if provided."""
     conn = get_connection()

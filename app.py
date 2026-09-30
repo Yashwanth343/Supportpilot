@@ -32,12 +32,14 @@ from database import (
     create_user,
     authenticate_user,
     get_user_by_email,
-    is_token_revoked
+    is_token_revoked,
+    update_ticket_status
 )
 from rag.pipeline import RAGPipeline
 import config
 from datetime import timedelta
 from auth import auth_bp
+import milestone4_engine as m4_engine
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
@@ -106,7 +108,17 @@ classifier = TicketClassifier()
 # Load Milestone 2 RAG Pipeline Engine (sharing loaded embedding model)
 print("🧠 Initializing Milestone 2: Enterprise RAG Knowledge Pipeline...")
 rag_pipeline = RAGPipeline(st_model=getattr(classifier, "st_model", None))
-print("✅ SupportPilot Platform initialized successfully!\n")
+
+# Load Milestone 3 Multi-Agent Framework & Enterprise Integrations
+print("🤖 Initializing Milestone 3: Multi-Agent Resolution Framework...")
+from agents import SupportPilot
+from jira_service import JiraService
+from email_service import EmailService, build_modern_email_html
+
+support_pilot = SupportPilot()
+jira_service = JiraService()
+email_service = EmailService()
+print("✅ SupportPilot Multi-Agent Platform initialized successfully!\n")
 
 
 # ─────────────────────────────────────────────
@@ -408,6 +420,215 @@ def api_stats():
 def api_model_info():
     """Return model performance information."""
     return jsonify(classifier.get_model_info())
+
+
+# ─────────────────────────────────────────────
+# MILESTONE 3: MULTI-AGENT WORKFLOWS & INTEGRATIONS
+# ─────────────────────────────────────────────
+
+@app.route("/dashboard")
+def dashboard_view():
+    """Milestone 3 Dedicated Multi-Agent Workflows & Integrations Dashboard."""
+    user_email = session.get("user_email", "user@company.com")
+    return render_template("dashboard.html", user_email=user_email)
+
+
+@app.route("/health")
+def health():
+    """System Health Check endpoint (Milestone 3 Slide 49)."""
+    return jsonify({
+        "status": "running",
+        "service": "SupportPilot AI"
+    }), 200
+
+
+@app.route("/api/ticket", methods=["POST"])
+def process_ticket():
+    """
+    Process incoming support ticket through the Multi-Agent Resolution Framework (Slides 43–48).
+    Executes:
+    1. DiagnosisAgent
+    2. RetrievalAgent
+    3. ResolutionAgent
+    4. ValidationAgent (Weighted Confidence)
+    5. EscalationAgent
+    Triggers EmailService on AUTO_RESOLVE or JiraService on ESCALATE.
+    """
+    data = request.get_json() or {}
+    ticket = str(data.get("ticket", "")).strip()
+    user_email = str(data.get("email", "")).strip() or os.getenv("SMTP_EMAIL", "yashwanthaagunuri15@gmail.com")
+
+    if not ticket:
+        return jsonify({
+            "success": False,
+            "message": "Ticket description required"
+        }), 400
+
+    # MULTI-AGENT PROCESSING
+    result = support_pilot.process_ticket(ticket)
+    confidence = result["validation"]["confidence"]
+    status = result["validation"]["status"]
+
+    ticket_id = data.get("ticket_id")
+    if ticket_id:
+        new_db_status = "Resolved" if status == "AUTO_RESOLVE" else "Escalated"
+        try:
+            update_ticket_status(ticket_id, new_db_status, round(confidence / 100.0, 2))
+        except Exception as e:
+            print(f"⚠️ Failed to update DB ticket status: {e}")
+
+    # AUTO RESOLUTION (Slides 45-46)
+    if status == "AUTO_RESOLVE":
+        email_result = None
+        if user_email:
+            plain_body = (
+                result["resolution"]["response"]
+                + "\n\n"
+                + "\n".join(
+                    f"{i + 1}. {step}"
+                    for i, step in enumerate(result["resolution"]["steps"])
+                )
+                + f"\n\nResolution confidence: {confidence}%"
+            )
+            html_body = build_modern_email_html(
+                ticket_id=ticket_id or "IT-AUTO",
+                category=result["diagnosis"].get("category", "General IT Support"),
+                status="AUTO_RESOLVE",
+                confidence=confidence,
+                summary=result["diagnosis"]["diagnosis"],
+                steps=result["resolution"]["steps"],
+                recipient_email=user_email
+            )
+            email_result = email_service.send_email(
+                user_email,
+                f"Support Ticket Resolution [Auto-Resolved {confidence}%]",
+                plain_body,
+                html_body=html_body
+            )
+
+        return jsonify({
+            "success": True,
+            "status": "AUTO_RESOLVE",
+            "confidence": confidence,
+            "result": result,
+            "email": email_result
+        }), 200
+
+    # ESCALATION TO JIRA (Slides 47-48) & NOTIFICATION EMAIL (Score < 70)
+    jira_result = jira_service.create_ticket(
+        summary=result["diagnosis"]["diagnosis"],
+        description=(
+            ticket
+            + "\n\nAI Diagnosis: "
+            + result["diagnosis"]["diagnosis"]
+            + "\n\nAI Resolution:\n"
+            + "\n".join(result["resolution"]["steps"])
+            + f"\n\nConfidence: {confidence}%"
+        ),
+        priority="High"
+    )
+
+    email_result = None
+    if user_email:
+        jira_id = jira_result.get("ticket_id", "IT-2023-4521")
+        plain_body = (
+            f"Your support ticket has been escalated to IT Engineering Tier-2 (Confidence: {confidence}% < 70%).\n\n"
+            f"Jira Ticket ID: {jira_id}\n"
+            f"Assigned Team: {jira_result.get('assignee', 'Network Engineering Team')}\n"
+            f"Priority: {jira_result.get('priority', 'High')}\n\n"
+            f"Diagnosis: {result['diagnosis']['diagnosis']}\n"
+            "An engineer has been assigned and will follow up with you shortly."
+        )
+        html_body = build_modern_email_html(
+            ticket_id=ticket_id or jira_id,
+            category=result["diagnosis"].get("category", "General IT Support"),
+            status="ESCALATE",
+            confidence=confidence,
+            summary=result["diagnosis"]["diagnosis"],
+            steps=result["resolution"]["steps"],
+            jira_data=jira_result,
+            recipient_email=user_email
+        )
+        email_result = email_service.send_email(
+            user_email,
+            f"Support Ticket Escalated to Tier-2 [#{jira_id}]",
+            plain_body,
+            html_body=html_body
+        )
+
+    return jsonify({
+        "success": True,
+        "status": "ESCALATE",
+        "confidence": confidence,
+        "result": result,
+        "jira": jira_result,
+        "email": email_result
+    }), 200
+
+
+# ─────────────────────────────────────────────
+# MILESTONE 4: SUPPORT ANALYTICS & AUTOMATIC ESCALATION (WEEKS 7–8)
+# ─────────────────────────────────────────────
+
+@app.route("/api/milestone4/metrics", methods=["GET"])
+def milestone4_metrics():
+    """Return Milestone 4 Support Analytics KPIs and distribution chart data (Slides 8, 9, 19–27)."""
+    source = request.args.get("source", "benchmark").lower()
+    use_db = (source == "database")
+    user_email = session.get("user_email")
+    df = m4_engine.get_dataframe(use_database=use_db, user_email=user_email)
+    metrics = m4_engine.calculate_metrics(df)
+    charts = m4_engine.get_chart_data(df)
+    escalated = m4_engine.get_escalated_records(df)
+    user_stats = get_ticket_stats(user_email=user_email) if user_email else get_ticket_stats()
+    return jsonify({
+        "success": True,
+        "metrics": metrics,
+        "charts": charts,
+        "user_stats": user_stats,
+        "escalated_count": len(escalated),
+        "source": source
+    }), 200
+
+
+@app.route("/api/milestone4/escalated", methods=["GET"])
+def milestone4_escalated():
+    """Return tickets requiring human intervention with warning logs (Slides 27–29)."""
+    source = request.args.get("source", "benchmark").lower()
+    use_db = (source == "database")
+    user_email = session.get("user_email")
+    df = m4_engine.get_dataframe(use_database=use_db, user_email=user_email)
+    escalated = m4_engine.get_escalated_records(df)
+    return jsonify({
+        "success": True,
+        "count": len(escalated),
+        "tickets": escalated
+    }), 200
+
+
+@app.route("/api/milestone4/evaluate", methods=["POST"])
+def milestone4_evaluate():
+    """Evaluate an individual ticket against the 5 automatic escalation rules (Slides 10, 18, 35)."""
+    data = request.get_json() or {}
+    decision = m4_engine.check_escalation(data)
+    reasons = []
+    if data.get("priority") == "Critical":
+        reasons.append("Priority is Critical")
+    if float(data.get("ai_confidence", 1.0)) < 0.70:
+        reasons.append(f"AI Confidence {data.get('ai_confidence')} < 0.70 threshold")
+    if not data.get("resolution_success", True):
+        reasons.append("Resolution was not successful")
+    if data.get("customer_requested_human", False):
+        reasons.append("Customer explicitly requested human agent")
+    if int(data.get("repeated_attempts", 1)) >= 3:
+        reasons.append("Repeated troubleshooting attempts >= 3")
+
+    return jsonify({
+        "success": True,
+        "status": decision,
+        "escalated": (decision == "Escalate"),
+        "reasons": reasons if decision == "Escalate" else ["Passed all AI resolution checks"]
+    }), 200
 
 
 # ─────────────────────────────────────────────

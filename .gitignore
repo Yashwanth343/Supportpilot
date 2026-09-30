@@ -1,4 +1,4 @@
-﻿# Byte-compiled / optimized / DLL files
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *.class
@@ -20,3 +20,7 @@ ENV/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Scratch and test cache
+scratch/
+.pytest_cache/
